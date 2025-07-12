@@ -1,92 +1,59 @@
 package com.ecommerce.product_service.controller;
 
-import com.ecommerce.product_service.dtos.fake_store.FakeStoreProductDto;
-import com.ecommerce.product_service.models.Category;
 import com.ecommerce.product_service.models.Product;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
+import com.ecommerce.product_service.services.ProductService;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
-import java.util.stream.Stream;
 
 @RestController
 @RequestMapping("/products")
 public class ProductController {
-    final RestTemplate restTemplate;
+//    private final RestTemplate restTemplate;
+//    private String url = "https://fakestoreapi.com/products/";
+    private final ProductService productService;
 
-    public ProductController(RestTemplate restTemplate) {
-        this.restTemplate = restTemplate;
+
+//    public ProductController(RestTemplate restTemplate) {
+//        this.restTemplate = restTemplate;
+//    }
+
+    public ProductController(ProductService productService) {
+        this.productService = productService;
     }
 
     @GetMapping("/{id}")
     public Product getProduct(@PathVariable int id) {
-//        RestTemplate restTemplate = new RestTemplate();
-        String url = "https://fakestoreapi.com/products/" + id;
-
-        FakeStoreProductDto fakeStoreProductDto = restTemplate.getForObject(url, FakeStoreProductDto.class);
-
-        return prepareProduct(fakeStoreProductDto);
+        return productService.getProductById(id);
     }
 
 
     @GetMapping({"", "/"})
     public List<Product> getAllProducts() {
-//        RestTemplate restTemplate = new RestTemplate();
-        String url = "https://fakestoreapi.com/products";
-
-        FakeStoreProductDto[] fakeStoreProductDtos = restTemplate.getForObject(url, FakeStoreProductDto[].class);
-
-        assert fakeStoreProductDtos != null;
-        return Stream.of(fakeStoreProductDtos)
-                .map(this::prepareProduct)
-                .toList();
+        return productService.getAllProducts();
     }
 
     @PostMapping({"", "/"})
     public Product addProduct(@RequestBody Product product) {
-//        RestTemplate restTemplate = new RestTemplate();
-        String url = "https://fakestoreapi.com/products/";
-        FakeStoreProductDto fakeStoreProductDto = prepareFakeStoreProductDto(product);
-
-        fakeStoreProductDto = restTemplate.postForObject(url, fakeStoreProductDto, FakeStoreProductDto.class);
-
-        return prepareProduct(fakeStoreProductDto);
-
+        return productService.createProduct(product);
     }
 
     @PatchMapping("/{id}")
     public Product updateProduct(@PathVariable int id, @RequestBody Product product) {
-//        RestTemplate restTemplate = new RestTemplate();
-        String url = "https://fakestoreapi.com/products/" + id;
-        FakeStoreProductDto fakeStoreProductDto = prepareFakeStoreProductDto(product);
-
-//        fakeStoreProductDto = restTemplate.patchForObject (url, fakeStoreProductDto, FakeStoreProductDto.class);
-        fakeStoreProductDto = restTemplate.patchForObject (url, fakeStoreProductDto, FakeStoreProductDto.class, id);
-
-        return prepareProduct(fakeStoreProductDto);
+        return productService.updateProduct(id, product);
     }
 
     @PutMapping("/{id}")
     public Product replaceProduct(@PathVariable int id, @RequestBody Product product) {
-//        RestTemplate restTemplate = new RestTemplate();
-        String url = "https://fakestoreapi.com/products/" + id;
-        FakeStoreProductDto fakeStoreProductDto = prepareFakeStoreProductDto(product);
-
-//        fakeStoreProductDto = restTemplate.put(url, fakeStoreProductDto, FakeStoreProductDto.class);
-        fakeStoreProductDto = restTemplate.exchange(url, HttpMethod.PUT,
-                new HttpEntity<>(fakeStoreProductDto), FakeStoreProductDto.class).getBody();
-        return prepareProduct(fakeStoreProductDto);
+        return productService.replaceProduct(id, product);
     }
 
     @DeleteMapping("/{id}")
     public void deleteProduct(@PathVariable int id) {
-//        RestTemplate restTemplate = new RestTemplate();
-        String url = "https://fakestoreapi.com/products/" + id;
-        restTemplate.delete(url);
+        productService.deleteProduct(id);
     }
 
+/*
     public Product prepareProduct(FakeStoreProductDto fakeStoreProductDto) {
         Product product = new Product();
         if(fakeStoreProductDto == null) return product;
@@ -115,5 +82,6 @@ public class ProductController {
 
         return fakeStoreProductDto;
     }
+*/
 
 }
