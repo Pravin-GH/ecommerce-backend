@@ -11,4 +11,8 @@ public class ApplicationConfig {
     public RestTemplate restTemplate() {
         return new RestTemplate();
     }
+
+    public static String getUrlPrefix() {
+        return "https://fakestoreapi.com/products/";
+    }
 }

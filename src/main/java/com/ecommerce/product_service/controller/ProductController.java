@@ -2,7 +2,10 @@ package com.ecommerce.product_service.controller;
 
 import com.ecommerce.product_service.dtos.ProductReqDto;
 import com.ecommerce.product_service.dtos.ProductResDto;
-import com.ecommerce.product_service.dtos.fake_store.FakeStoreProductDto;
+import com.ecommerce.product_service.exceptions.CategoryNotFoundException;
+import com.ecommerce.product_service.exceptions.InvalidCategoryDetailsException;
+import com.ecommerce.product_service.exceptions.InvalidProductDetailsException;
+import com.ecommerce.product_service.exceptions.ProductNotFoundException;
 import com.ecommerce.product_service.models.Category;
 import com.ecommerce.product_service.models.Product;
 import com.ecommerce.product_service.services.ProductService;
@@ -32,14 +35,14 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProductResDto> getProduct(@PathVariable int id) {
+    public ResponseEntity<ProductResDto> getProduct(@PathVariable int id) throws ProductNotFoundException {
         product = productService.getProductById(id);
         return new ResponseEntity<>(prepareProductRes(product), OK);
     }
 
 
     @GetMapping({"", "/"})
-    public ResponseEntity<List<ProductResDto>> getAllProducts() {
+    public ResponseEntity<List<ProductResDto>> getAllProducts() throws ProductNotFoundException {
         List<Product> allProducts = productService.getAllProducts();
 //        List<ProductResDto> productResDtoList = prepareProductListRes(allProducts);
         return new ResponseEntity<>(prepareProductListRes(allProducts), OK);
@@ -47,7 +50,7 @@ public class ProductController {
 
 
     @PostMapping({"", "/"})
-    public ResponseEntity<ProductResDto> addProduct(@RequestBody ProductReqDto productReqDto) {
+    public ResponseEntity<ProductResDto> addProduct(@RequestBody ProductReqDto productReqDto) throws InvalidProductDetailsException, InvalidCategoryDetailsException, ProductNotFoundException {
 //        product = prepareProductReq(productReqDto);
         prepareProductReq(productReqDto);
         product = productService.createProduct(product);
@@ -55,21 +58,21 @@ public class ProductController {
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<ProductResDto> updateProduct(@PathVariable int id, @RequestBody ProductReqDto productReqDto) {
+    public ResponseEntity<ProductResDto> updateProduct(@PathVariable int id, @RequestBody ProductReqDto productReqDto) throws InvalidProductDetailsException, CategoryNotFoundException, ProductNotFoundException, InvalidCategoryDetailsException {
         prepareProductReq(productReqDto);
         product = productService.updateProduct(id, product);
         return new ResponseEntity<>(prepareProductRes(product), ACCEPTED);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProductResDto> replaceProduct(@PathVariable int id, @RequestBody ProductReqDto productReqDto) {
+    public ResponseEntity<ProductResDto> replaceProduct(@PathVariable int id, @RequestBody ProductReqDto productReqDto) throws InvalidProductDetailsException, CategoryNotFoundException, ProductNotFoundException, InvalidCategoryDetailsException {
         prepareProductReq(productReqDto);
         product = productService.replaceProduct(id, product);
         return new ResponseEntity<>(prepareProductRes(product), ACCEPTED);
     }
 
     @DeleteMapping("/{id}")
-    public void deleteProduct(@PathVariable int id) {
+    public void deleteProduct(@PathVariable int id) throws ProductNotFoundException {
         productService.deleteProduct(id);
     }
 
