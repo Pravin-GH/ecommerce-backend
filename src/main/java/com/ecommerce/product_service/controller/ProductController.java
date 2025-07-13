@@ -2,9 +2,13 @@ package com.ecommerce.product_service.controller;
 
 import com.ecommerce.product_service.models.Product;
 import com.ecommerce.product_service.services.ProductService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static org.springframework.http.HttpStatus.*;
 
 @RestController
 @RequestMapping("/products")
@@ -23,24 +27,24 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public Product getProduct(@PathVariable int id) {
-        return productService.getProductById(id);
+    public ResponseEntity<Product> getProduct(@PathVariable int id) {
+        return new ResponseEntity<>(productService.getProductById(id), OK);
     }
 
 
     @GetMapping({"", "/"})
-    public List<Product> getAllProducts() {
-        return productService.getAllProducts();
+    public ResponseEntity<List<Product>> getAllProducts() {
+        return new ResponseEntity<>(productService.getAllProducts(), OK);
     }
 
     @PostMapping({"", "/"})
-    public Product addProduct(@RequestBody Product product) {
-        return productService.createProduct(product);
+    public ResponseEntity<Product> addProduct(@RequestBody Product product) {
+        return new ResponseEntity<>(productService.createProduct(product), HttpStatus.CREATED);
     }
 
     @PatchMapping("/{id}")
-    public Product updateProduct(@PathVariable int id, @RequestBody Product product) {
-        return productService.updateProduct(id, product);
+    public ResponseEntity<Product> updateProduct(@PathVariable int id, @RequestBody Product product) {
+        return new ResponseEntity<>(productService.updateProduct(id, product), OK);
     }
 
     @PutMapping("/{id}")

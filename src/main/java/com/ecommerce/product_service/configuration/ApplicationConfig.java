@@ -1,4 +1,4 @@
-package com.ecommerce.product_service.application_config;
+package com.ecommerce.product_service.configuration;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

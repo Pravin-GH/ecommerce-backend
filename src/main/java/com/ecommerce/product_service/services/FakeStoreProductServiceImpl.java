@@ -11,7 +11,7 @@ import org.springframework.web.client.RestTemplate;
 import java.util.List;
 import java.util.stream.Stream;
 
-@Service
+@Service("fakeStoreProductService")
 public class FakeStoreProductServiceImpl implements ProductService{
 
     private final RestTemplate restTemplate;
