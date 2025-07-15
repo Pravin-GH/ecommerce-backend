@@ -1,11 +1,10 @@
 package com.ecommerce.product_service.models;
 
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.MappedSuperclass;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 @Setter
 @Getter
@@ -15,6 +14,9 @@ public class BaseModel {
     @GeneratedValue(strategy = GenerationType.AUTO)
     private long id;
 
+    @CreationTimestamp
+    @Column(updatable = false)
     private long createdAt;
+    @UpdateTimestamp
     private long updatedAt;
 }
