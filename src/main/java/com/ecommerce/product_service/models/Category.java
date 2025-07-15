@@ -1,5 +1,6 @@
 package com.ecommerce.product_service.models;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import lombok.Getter;
 import lombok.Setter;
@@ -8,5 +9,7 @@ import lombok.Setter;
 @Getter
 @Entity(name = "categories")
 public class Category extends BaseModel {
+//    @Column(name = "categoryName")
+    private String name;
     private String categoryName;
 }
