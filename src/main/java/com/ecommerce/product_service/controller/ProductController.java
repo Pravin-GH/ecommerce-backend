@@ -9,6 +9,7 @@ import com.ecommerce.product_service.exceptions.ProductNotFoundException;
 import com.ecommerce.product_service.models.Category;
 import com.ecommerce.product_service.models.Product;
 import com.ecommerce.product_service.services.ProductService;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,6 +31,7 @@ public class ProductController {
 //        this.restTemplate = restTemplate;
 //    }
 
+//    public ProductController(@Qualifier("fakeStoreProductService") ProductService productService) {
     public ProductController(ProductService productService) {
         this.productService = productService;
     }
