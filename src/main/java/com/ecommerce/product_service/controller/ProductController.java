@@ -52,7 +52,7 @@ public class ProductController {
 
 
     @PostMapping({"", "/"})
-    public ResponseEntity<ProductResDto> addProduct(@RequestBody ProductReqDto productReqDto) throws InvalidProductDetailsException, InvalidCategoryDetailsException, ProductNotFoundException {
+    public ResponseEntity<ProductResDto> addProduct(@RequestBody ProductReqDto productReqDto) throws InvalidProductDetailsException, InvalidCategoryDetailsException, ProductNotFoundException, CategoryNotFoundException {
 //        product = prepareProductReq(productReqDto);
         prepareProductReq(productReqDto);
         product = productService.createProduct(product);
@@ -91,6 +91,7 @@ public class ProductController {
         product.setImageUrl(productReqDto.getImageUrl());
 
         Category category = new Category();
+        category.setId(productReqDto.getCategoryId());
         category.setCategoryName(productReqDto.getCategoryName());
         product.setCategory(category);
     }

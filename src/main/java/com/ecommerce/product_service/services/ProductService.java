@@ -27,7 +27,7 @@ public interface ProductService {
      * @param product the product to create
      * @return the created product with id
      */
-    Product createProduct(Product product) throws InvalidProductDetailsException, InvalidCategoryDetailsException, ProductNotFoundException;
+    Product createProduct(Product product) throws InvalidProductDetailsException, InvalidCategoryDetailsException, ProductNotFoundException, CategoryNotFoundException;
 
     /**
      * Updates an existing product.

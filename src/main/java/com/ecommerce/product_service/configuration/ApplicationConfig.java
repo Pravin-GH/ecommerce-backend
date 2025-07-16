@@ -6,6 +6,8 @@ import org.springframework.web.client.RestTemplate;
 
 @Configuration
 public class ApplicationConfig {
+    public static boolean createCategoryWithNewProduct = true;
+    public static boolean createCategoryWithUpdateReplaceProduct = true;
 
     @Bean
     public RestTemplate restTemplate() {

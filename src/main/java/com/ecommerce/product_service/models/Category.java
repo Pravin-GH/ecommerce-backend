@@ -10,6 +10,7 @@ import lombok.Setter;
 @Entity(name = "categories")
 public class Category extends BaseModel {
 //    @Column(name = "categoryName")
+    @Column(unique = true, nullable = false)
     private String categoryName;
     private String description;
 }
