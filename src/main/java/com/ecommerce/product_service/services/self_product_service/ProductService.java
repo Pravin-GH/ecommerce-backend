@@ -1,4 +1,4 @@
-package com.ecommerce.product_service.services;
+package com.ecommerce.product_service.services.self_product_service;
 
 import com.ecommerce.product_service.exceptions.CategoryNotFoundException;
 import com.ecommerce.product_service.exceptions.InvalidCategoryDetailsException;

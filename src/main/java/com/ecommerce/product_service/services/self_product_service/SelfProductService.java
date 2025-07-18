@@ -1,4 +1,4 @@
-package com.ecommerce.product_service.services;
+package com.ecommerce.product_service.services.self_product_service;
 
 import com.ecommerce.product_service.configuration.ApplicationConfig;
 import com.ecommerce.product_service.exceptions.CategoryNotFoundException;
@@ -29,6 +29,7 @@ public class SelfProductService implements ProductService {
     @Override
     public Product getProductById(long id) throws ProductNotFoundException {
         Optional<Product> productOptional = productRepository.findById(id);//.orElseThrow(ProductNotFoundException::new );
+
         if(productOptional.isEmpty()) {
             throw new ProductNotFoundException("Product with ID " + id + " not found.");
         }
@@ -39,28 +40,23 @@ public class SelfProductService implements ProductService {
     @Override
     public List<Product> getAllProducts() throws ProductNotFoundException {
         List<Product> productList = productRepository.findAll();
+
         if(!productList.isEmpty()) {
             return productList;
         }
+
         return List.of();
     }
 
     @Override
     public Product createProduct(Product product) throws InvalidProductDetailsException, InvalidCategoryDetailsException, ProductNotFoundException, CategoryNotFoundException {
 
-        validateCreateProductCategory(product);
+        validateCreateProductAndCategory(product);
 
-        Category category = getCategoryIfExists(product, ApplicationConfig.createCategoryWithNewProduct);
-
-        if(category == null){
-            if(!ApplicationConfig.createCategoryWithNewProduct) {
-                throw new CategoryNotFoundException("New Category with Product cannot be created! Category with ID " + product.getCategory().getId() +
-                        " & Category Name " + product.getCategory().getCategoryName() + " not exists.");
-            }
-            category = createCategory(product.getCategory().getCategoryName(), product.getCategory().getDescription());
-        }
+        Category category = getCategory(product, ApplicationConfig.createCategoryWithNewProduct);
 
         product.setCategory(category);
+
         return productRepository.save(product);
     }
 
@@ -68,17 +64,16 @@ public class SelfProductService implements ProductService {
     public Product updateProduct(long id, Product product) throws ProductNotFoundException, CategoryNotFoundException
                 , InvalidProductDetailsException, InvalidCategoryDetailsException {
 
-        Product updatedProduct = validateUpdateReplaceProductAndCategory(id, product);
-        Category category = getCategoryIfExists(product, ApplicationConfig.createCategoryWithUpdateReplaceProduct);
+        Product updatedProduct = validateUpdateProductAndCategory(id, product);
 
-        category = (category == null) ? createCategory(product.getCategory().getCategoryName(),
-                product.getCategory().getDescription()) : category;
+        if(product.getTitle() != null) updatedProduct.setTitle(product.getTitle());
+        if(product.getDescription() != null) updatedProduct.setDescription(product.getDescription());
+        if(product.getPrice() != null && product.getPrice() > 0) updatedProduct.setPrice(product.getPrice());
+        if(product.getImageUrl() != null) updatedProduct.setImageUrl(product.getImageUrl());
 
-        updatedProduct.setTitle(product.getTitle());
-        updatedProduct.setDescription(product.getDescription());
-        updatedProduct.setPrice(product.getPrice());
-        updatedProduct.setImageUrl(product.getImageUrl());
+        Category category = getCategory(product, ApplicationConfig.createCategoryWithUpdateReplaceProduct);
         updatedProduct.setCategory(category);
+
         productRepository.save(updatedProduct);
 
         return updatedProduct;
@@ -88,13 +83,11 @@ public class SelfProductService implements ProductService {
     public Product replaceProduct(long id, Product product) throws ProductNotFoundException,
             CategoryNotFoundException, InvalidProductDetailsException, InvalidCategoryDetailsException {
 
-        Product existingProduct = validateUpdateReplaceProductAndCategory(id, product);
-        Category category = getCategoryIfExists(product, ApplicationConfig.createCategoryWithUpdateReplaceProduct);
+        Product existingProduct = validateReplaceProductAndCategory(id, product);
 
-        category = (category == null) ? createCategory(product.getCategory().getCategoryName(),
-                product.getCategory().getDescription()) : category;
-
+        Category category = getCategory(product, ApplicationConfig.createCategoryWithUpdateReplaceProduct);
         product.setCategory(category);
+
         productRepository.save(product);
 
         return product;
@@ -105,33 +98,67 @@ public class SelfProductService implements ProductService {
         productRepository.deleteById(id);
     }
 
-    private void validateCreateProductCategory(Product product) throws InvalidProductDetailsException,
+    private void validateCreateProductAndCategory(Product product) throws InvalidProductDetailsException,
             InvalidCategoryDetailsException, ProductNotFoundException {
 
+        String result = product.validateCreateProduct();
+        if(result != null && !result.isEmpty())
+            throw new InvalidProductDetailsException(result);
+
+        result = product.getCategory().validateUpdateReplaceCategory();
+        if(result != null && !result.isEmpty())
+            throw new InvalidCategoryDetailsException(result);
+
         Optional<Product> existingProductOptional = productRepository.findById(product.getId());
+
         if(existingProductOptional.isPresent()) {
             throw new ProductNotFoundException("Product with provided ID " + product.getId() + " already exists.");
         }
-
-        validateProductAndCategoryDetails(product);
     }
-
-    private Product validateUpdateReplaceProductAndCategory(long id, Product product) throws InvalidProductDetailsException,
+    private Product validateUpdateProductAndCategory(long id, Product product) throws InvalidProductDetailsException,
             InvalidCategoryDetailsException, ProductNotFoundException {
 
         Optional<Product> productOptional = productRepository.findById(id);//.orElseThrow(ProductNotFoundException:: new );
         if(productOptional.isEmpty()) {
             throw new ProductNotFoundException("Product with ID " + id + " not found.");
         }
+
         if(Long.compare(productOptional.get().getId(), product.getId()) != 0) {
             throw new ProductNotFoundException("Product IDs " + id + " & " + product.getId() + "provided do not match.");
         }
 
-        validateProductAndCategoryDetails(product);
+        String result = product.getCategory().validateUpdateReplaceCategory();
+        if(result != null && !result.isEmpty())
+            throw new InvalidCategoryDetailsException(result);
 
         return productOptional.get();
     }
 
+    private Product validateReplaceProductAndCategory(long id, Product product) throws InvalidProductDetailsException,
+            InvalidCategoryDetailsException, ProductNotFoundException {
+
+        String result = product.validateUpdateReplaceProduct();
+        if(result != null && !result.isEmpty())
+            throw new InvalidProductDetailsException(result);
+
+        result = product.getCategory().validateUpdateReplaceCategory();
+        if(result != null && !result.isEmpty())
+            throw new InvalidCategoryDetailsException(result);
+
+        Optional<Product> productOptional = productRepository.findById(id);//.orElseThrow(ProductNotFoundException:: new );
+
+        if(productOptional.isEmpty()) {
+            throw new ProductNotFoundException("Product with ID " + id + " not found.");
+        }
+
+        if(Long.compare(productOptional.get().getId(), product.getId()) != 0) {
+            throw new ProductNotFoundException("Product IDs " + id + " & " + product.getId() + "provided do not match.");
+        }
+
+        return productOptional.get();
+    }
+
+/*
     private void validateProductAndCategoryDetails(Product product) throws InvalidProductDetailsException,
             InvalidCategoryDetailsException {
         if(product.getTitle() == null || product.getTitle().isEmpty() || product.getPrice() < 0) {
@@ -139,35 +166,35 @@ public class SelfProductService implements ProductService {
         }
 
         if(product.getCategory() == null || product.getCategory().getId() < 0 ||
-                (!isCategoryIdPresent(product) && !isCategoryNamePresent(product))) {
+                (!(isCategoryIdPresent(product) || isCategoryNamePresent(product)))) {
             throw new InvalidCategoryDetailsException("Invalid Category details. Please check category id & category name.");
         }
 
     }
+*/
 
+//    private Category getCategoryIfExists(Product product, boolean createNewCategory) throws CategoryNotFoundException {
+    private Category getCategory(Product product, boolean createNewCategory) throws CategoryNotFoundException {
 
-    private Category getCategoryIfExists(Product product, boolean createNewCategory) throws CategoryNotFoundException {
-        Long categoryId = product.getCategory().getId();
-        String categoryName = product.getCategory().getCategoryName();
+        Category category = product.getCategory();
 
-        Optional<Category> categoryOptional = categoryRepository.findById(categoryId);
-        Category category = categoryOptional.orElse(null);
-
-        if(category == null && categoryId > 0) {
-            throw new CategoryNotFoundException("Category with ID: " + categoryId + " not found.");
+        if(category.isIdPresent() && category.isCategoryNamePresent()) {
+            Optional<Category> categoryOptional = categoryRepository.findByIdAndCategoryName(category.getId(), category.getCategoryName());
+            category = categoryOptional.orElseThrow(() -> new CategoryNotFoundException("Category with ID " + product.getCategory().getId() +
+                                                    " and Name " + product.getCategory().getCategoryName() + " not found."));
+        } else if(category.isIdPresent()) {
+            Optional<Category> categoryOptional = categoryRepository.findById(category.getId());
+            category =
+                    categoryOptional.orElseThrow(() -> new CategoryNotFoundException("Category with ID " + product.getCategory().getId() + " not found."));
+        } else {
+            category = categoryRepository.findByCategoryName(product.getCategory().getCategoryName()).orElse(null);
+                    //.orElseThrow(() -> new CategoryNotFoundException("Category with name " + categoryName + " not " + "found."));
         }
 
-        category = (category == null) ? categoryRepository.findByCategoryName(categoryName).orElse(null) : category;
-
-        if(category == null && !createNewCategory) {
-            throw new CategoryNotFoundException("New Category with Product cannot be created! Category with ID" +
-                    " " + product.getCategory().getId() + " & Category Name " + product.getCategory().getCategoryName() + " not exists.");
-        }
-
-        if(category != null && !categoryName.equals("") && !category.getCategoryName().equals(categoryName)){
-            throw new CategoryNotFoundException("Category ID: " + categoryId + " & Category Name: " + categoryName +
-                    " do not match with existing category.");
-        }
+        if(category == null && !createNewCategory)
+            throw new CategoryNotFoundException("New Category with Product not allowed! Category with ID " + product.getCategory().getId() + " & Category Name " + product.getCategory().getCategoryName() + " not exists.");
+        else if(category == null)
+            category = createCategory(product.getCategory().getCategoryName(), product.getCategory().getDescription());
 
         return category;
     }
@@ -180,21 +207,4 @@ public class SelfProductService implements ProductService {
 
         return category;
     }
-
-    private boolean isProductIdPresent (Product product) {
-        return product.getId() > 0;
-    }
-
-    private boolean isProductTitlePresent(Product product) {
-        return product.getTitle() != null && !product.getTitle().isEmpty();
-    }
-
-    private boolean isCategoryIdPresent(Product product) {
-        return product.getCategory().getId() > 0;
-    }
-
-    private boolean isCategoryNamePresent(Product product) {
-        return product.getCategory().getCategoryName() != null && !product.getCategory().getCategoryName().isEmpty();
-    }
-
 }

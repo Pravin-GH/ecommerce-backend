@@ -1,4 +1,4 @@
-package com.ecommerce.product_service.services;
+package com.ecommerce.product_service.services.fake_store_service;
 
 import com.ecommerce.product_service.configuration.ApplicationConfig;
 import com.ecommerce.product_service.dtos.fake_store.FakeStoreProductDto;
@@ -8,7 +8,7 @@ import com.ecommerce.product_service.exceptions.InvalidProductDetailsException;
 import com.ecommerce.product_service.exceptions.ProductNotFoundException;
 import com.ecommerce.product_service.models.Category;
 import com.ecommerce.product_service.models.Product;
-import lombok.SneakyThrows;
+import com.ecommerce.product_service.services.self_product_service.ProductService;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
@@ -16,7 +16,6 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 
 @Service("fakeStoreProductService")
 public class FakeStoreProductServiceImpl implements ProductService {
