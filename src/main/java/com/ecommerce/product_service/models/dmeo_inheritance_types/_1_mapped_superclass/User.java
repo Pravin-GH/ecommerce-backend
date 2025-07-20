@@ -1,4 +1,4 @@
-package com.ecommerce.product_service.dmeo_inheritance_types._1_mapped_superclass;
+package com.ecommerce.product_service.models.dmeo_inheritance_types._1_mapped_superclass;
 
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;

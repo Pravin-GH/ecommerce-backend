@@ -1,11 +1,10 @@
 package com.ecommerce.product_service.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToMany;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.engine.internal.Cascade;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -17,8 +16,16 @@ public class Category extends BaseModel {
     @Column(unique = true, nullable = false)
     private String categoryName;
     private String description;
-
-    @OneToMany(mappedBy = "category")
+    private String categoryType; //e.g. Electronics, Clothing, etc.
+//Defa7ult Cascade type - does not allow to delete category if products are present
+//    @OneToMany(mappedBy = "category")
+//Below allows & removes associated products when category is deleted
+//FetchType.LAZY is default, but explicitly mentioned for clarity
+// In order to fetch products lazily, must use
+// @Transactional in the service method - can't apply selectively to set of queries - all queries in method will be
+// considered as part of transaction
+    @OneToMany(mappedBy = "category", cascade = CascadeType.REMOVE, fetch = FetchType.LAZY) //FetchType.EAGER)
+//{CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REFRESH})
     List<Product> productList;
 
 

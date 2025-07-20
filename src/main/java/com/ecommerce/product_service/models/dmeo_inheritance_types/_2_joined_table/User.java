@@ -1,4 +1,4 @@
-package com.ecommerce.product_service.dmeo_inheritance_types._2_joined_table;
+package com.ecommerce.product_service.models.dmeo_inheritance_types._2_joined_table;
 
 import jakarta.persistence.*;
 import lombok.Getter;

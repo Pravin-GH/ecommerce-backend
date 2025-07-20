@@ -1,5 +1,6 @@
 package com.ecommerce.product_service.models;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
 import jakarta.persistence.ManyToOne;
 import lombok.Getter;
@@ -13,7 +14,10 @@ public class Product extends BaseModel {
     private String description;
     private Double price;
     private String imageUrl;
-    @ManyToOne
+//Below allows to save product only and not the associated  category
+    @ManyToOne(optional = false)
+//Below saves the associated category as well when saving product
+//    @ManyToOne(cascade = CascadeType.PERSIST, optional = false) // optional = false means category cannot be null
     private Category category;
 
     public String validateCreateProduct() {

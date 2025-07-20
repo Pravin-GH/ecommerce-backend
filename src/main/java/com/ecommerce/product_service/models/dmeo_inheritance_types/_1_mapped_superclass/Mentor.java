@@ -1,14 +1,12 @@
-package com.ecommerce.product_service.dmeo_inheritance_types._2_joined_table;
+package com.ecommerce.product_service.models.dmeo_inheritance_types._1_mapped_superclass;
 
 import jakarta.persistence.Entity;
-import jakarta.persistence.PrimaryKeyJoinColumn;
 import lombok.Getter;
 import lombok.Setter;
 
 @Setter
 @Getter
-@Entity(name = "2_jt_mentor")
-@PrimaryKeyJoinColumn //(name = "user_id")
+@Entity(name = "1_mapped_sc_mentor")
 public class Mentor extends User {
     private String companyName;
     private double experience;

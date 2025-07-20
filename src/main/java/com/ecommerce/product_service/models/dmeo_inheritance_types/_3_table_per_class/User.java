@@ -1,4 +1,4 @@
-package com.ecommerce.product_service.dmeo_inheritance_types._3_table_per_class;
+package com.ecommerce.product_service.models.dmeo_inheritance_types._3_table_per_class;
 
 import jakarta.persistence.*;
 import lombok.Getter;
