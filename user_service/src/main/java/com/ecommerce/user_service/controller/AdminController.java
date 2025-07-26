@@ -1,0 +1,17 @@
+package com.ecommerce.user_service.controller;
+
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/admin")//({"/admin/**","/admin"})
+public class AdminController {
+
+    public AdminController() {
+
+    }
+
+
+
+
+}
