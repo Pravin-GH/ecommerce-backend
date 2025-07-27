@@ -15,6 +15,7 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     @Override @NonNull
     Page<Role> findAll(@NonNull Pageable pageable);
 
+    Optional<Role> findByIdAndRoleName(Long id, String roleName);
     Optional<Role> findByRoleName(String roleName);
     Optional<Role> findByRoleNameIgnoreCase(String roleName);
 

@@ -33,7 +33,7 @@ public class UserController {
     }
 
     @PutMapping//({"/user/", "/user"})
-    public ResponseEntity<UserResDto> updateUser(@RequestBody UserReqDto userReqDto) {
+    public ResponseEntity<UserResDto> replaceUser(@RequestBody UserReqDto userReqDto) {
 
     }
 

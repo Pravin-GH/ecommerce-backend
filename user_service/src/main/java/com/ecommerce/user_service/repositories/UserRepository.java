@@ -23,19 +23,32 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
     Optional<User> findByFirstNameAndLastName(String firstName, String lastName);
+    Page<User> findByFirstNameAndLastName(String firstName, String lastName, Pageable pageable);
     List<User> findByRoles_RoleName(String roleName);
+    Page<User> findByRoles_RoleName(String roleName, Pageable pageable);
+
+
+//    List<User> findByRoleUsers_RoleName(String roleName);
+
     @Query("SELECT u FROM users u JOIN u.roles r WHERE r.roleName = :roleName")
     List<User> findUsersByRoleName(@Param("roleName") String roleName);
+
+    @Query("SELECT u FROM users u JOIN u.roles r WHERE r.roleName = :roleName")
+    Page<User> findUsersByRoleName(String roleName, Pageable pageable);
 
     @Override @NonNull
     <S extends User> S save(@NonNull S user);
 
     void delete(@NonNull User user);
 
-//    @Query(value = "SELECT * FROM users WHERE LOWER(first_name) LIKE LOWER(concat('%', :name, '%'))", nativeQuery = true)
-    @Query("SELECT u FROM users u WHERE LOWER(u.firstName) LIKE LOWER(concat('%', :name, '%'))")
-    List<User> findUsersByFirstNameContaining(@Param("name") String name);
+    List<User> findByFirstNameContaining(String name);
     Page<User> findByFirstNameContaining(String name, Pageable pageable);
+
+//    @Query(value = "SELECT * FROM users WHERE LOWER(first_name) LIKE LOWER(concat('%', :name, '%'))", nativeQuery = true)
+//    @Query("SELECT u FROM users u WHERE LOWER(u.firstName) LIKE LOWER(concat('%', :name, '%'))")
+//    List<User> findUsersByFirstNameContaining(@Param("name") String name);
+//    @Query("SELECT u FROM users u WHERE LOWER(u.firstName) LIKE LOWER(concat('%', :name, '%'))")
+//    Page<User> findUsersByFirstNameContaining(@Param("name") String name, Pageable pageable);
 
     @Modifying @Query("UPDATE users u SET u.password = :password WHERE u.id = :userId")
     /*int*/ boolean updatePassword(@Param("userId") Long userId, @Param("password") String newPassword);

@@ -9,23 +9,33 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping({"/role", "/role/"})
 public class RoleController {
 
-    @PostMapping({"/role/", "/role"})
+    @PostMapping//({"/role/", "/role"})
     public ResponseEntity<RoleResDto> addRole(@RequestBody RoleReqDto roleReqDto) {
 
     }
 
-    @PatchMapping({"/role/", "/role"})
+    @PatchMapping//({"/role/", "/role"})
     public ResponseEntity<RoleResDto> updateRole(@RequestBody RoleReqDto roleReqDto) {
 
     }
 
-    @PutMapping({"/role/", "/role"})
-    public ResponseEntity<RoleResDto> updateRole(@RequestBody RoleReqDto roleReqDto) {
+    @PutMapping//({"/role/", "/role"})
+    public ResponseEntity<RoleResDto> replaceRole(@RequestBody RoleReqDto roleReqDto) {
 
     }
 
-    @DeleteMapping({"/role/", "/role"})
+    @DeleteMapping//({"/role/", "/role"})
     public ResponseEntity<RoleResDto> softDeleteRole(@RequestBody RoleReqDto roleReqDto) {
+
+    }
+
+    @PostMapping//({"/role/", "/role"})
+    public ResponseEntity<RoleResDto> activateRole(@RequestBody RoleReqDto roleReqDto) {
+
+    }
+
+    @PostMapping//({"/role/", "/role"})
+    public ResponseEntity<RoleResDto> deactivateRole(@RequestBody RoleReqDto roleReqDto) {
 
     }
 

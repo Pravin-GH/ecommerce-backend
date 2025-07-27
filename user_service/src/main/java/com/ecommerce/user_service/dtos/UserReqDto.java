@@ -8,6 +8,7 @@ import java.util.List;
 @Setter
 @Getter
 public class UserReqDto {
+    private Long userId;
     private String firstName;
     private String lastName;
     private String email;

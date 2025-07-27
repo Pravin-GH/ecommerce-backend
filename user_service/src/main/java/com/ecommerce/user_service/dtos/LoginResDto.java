@@ -8,6 +8,6 @@ import lombok.Setter;
 public class LoginResDto {
     private String accessToken;
     private Long validBy;
-    private String tokenType;
+//    private String tokenType;
 //    private String refreshToken;
 }
