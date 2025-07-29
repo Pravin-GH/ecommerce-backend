@@ -5,7 +5,7 @@ import lombok.Setter;
 
 @Setter
 @Getter
-public class LoginResDto {
+public class SessionDto {
     private String accessToken;
     private Long validBy;
 //    private String tokenType;

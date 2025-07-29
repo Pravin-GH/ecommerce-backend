@@ -2,6 +2,9 @@ package com.ecommerce.user_service.controller;
 
 import com.ecommerce.user_service.dtos.RoleReqDto;
 import com.ecommerce.user_service.dtos.RoleResDto;
+import com.ecommerce.user_service.exceptions.InvalidRoleDetailsException;
+import com.ecommerce.user_service.models.Role;
+import com.ecommerce.user_service.services.RoleService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -9,8 +12,15 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping({"/role", "/role/"})
 public class RoleController {
 
+    RoleService roleService;
+
+    public RoleController(RoleService roleService) {
+        this.roleService = roleService;
+    }
+
     @PostMapping//({"/role/", "/role"})
-    public ResponseEntity<RoleResDto> addRole(@RequestBody RoleReqDto roleReqDto) {
+    public ResponseEntity<RoleResDto> addRole(@RequestBody RoleReqDto roleReqDto) throws InvalidRoleDetailsException {
+         roleService.createRole(Role.fromDto(roleReqDto));
 
     }
 

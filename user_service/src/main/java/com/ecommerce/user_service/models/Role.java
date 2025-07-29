@@ -1,9 +1,12 @@
 package com.ecommerce.user_service.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
+import com.ecommerce.user_service.dtos.RoleReqDto;
+import com.ecommerce.user_service.dtos.RoleResDto;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.util.List;
 
 @Setter
 @Getter
@@ -12,6 +15,48 @@ public class Role extends BaseModel {
     @Column(unique = true, nullable = false)
     private String roleName;
     private String roleDescription;
-    private String roleType;
+//    private String roleType;
     private boolean isActive;
+
+    @OneToMany(mappedBy = "roles", fetch = FetchType.EAGER, targetEntity = UserType.class, cascade = CascadeType.PERSIST)
+    private List<UserType> userStatus;
+
+    public String validateCreateReplaceRole() {
+        StringBuilder errors = new StringBuilder();
+        if (this.roleName == null || this.roleName.isEmpty()){
+            errors.append("Role name cannot be empty.<br>");
+        }
+        return errors.toString();
+    }
+
+    public String validateUpdateReplaceRole() {
+        StringBuilder errors = new StringBuilder();
+        if(this.id == null || this.id < 0) {
+            errors.append("Role id cannot be null or negative.<br>");
+        }
+
+        if (this.roleName == null || this.roleName.isEmpty()){
+            errors.append("Role name cannot be empty.<br>");
+        }
+
+        return errors.toString();
+    }
+
+    public static Role fromDto(RoleReqDto roleReqDto) {
+        Role role = new Role();
+        role.id = roleReqDto.getRoleId();
+        role.roleName = roleReqDto.getRoleName();
+        role.roleDescription = roleReqDto.getRoleDescription();
+        role.isActive = roleReqDto.isActive();
+        return role;
+    }
+
+    public RoleResDto toDto() {
+        RoleResDto roleResDto = new RoleResDto();
+        roleResDto.setRoleId(this.id);
+        roleResDto.setRoleName(this.roleName);
+        roleResDto.setRoleDescription(this.roleDescription);
+        roleResDto.setActive(this.isActive);
+        return roleResDto;
+    }
 }

@@ -9,4 +9,5 @@ public class RoleResDto {
     private Long roleId;
     private String roleName;
     private String roleDescription;
+    private boolean isActive;
 }
