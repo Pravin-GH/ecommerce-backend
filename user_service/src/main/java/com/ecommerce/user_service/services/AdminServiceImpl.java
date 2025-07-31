@@ -1,133 +1,237 @@
 package com.ecommerce.user_service.services;
 
+import com.ecommerce.user_service.exceptions.InvalidRoleDetailsException;
+import com.ecommerce.user_service.exceptions.InvalidUserDetailsException;
+import com.ecommerce.user_service.exceptions.UserAlreadyExistsException;
+import com.ecommerce.user_service.exceptions.UserNotFoundException;
 import com.ecommerce.user_service.models.Role;
 import com.ecommerce.user_service.models.User;
 import com.ecommerce.user_service.repositories.RoleRepository;
 import com.ecommerce.user_service.repositories.UserRepository;
+import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+@Service
 public class AdminServiceImpl implements AdminService {
     UserRepository userRepository;
     RoleRepository roleRepository;
 
-    public AdminServiceImpl(UserRepository userRepository, RoleRepository roleRepository) {
+    UserService userService;
+    RoleService roleService;
+
+    public AdminServiceImpl(UserRepository userRepository, RoleRepository roleRepository, UserService userService, RoleService roleService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
+        this.userService = userService;
+        this.roleService = roleService;
     }
 
     @Override
-    public List<User> activateUsers(List<User> users) {
+    public List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
+
+    @Override
+    public List<User> getAllActiveUsers() {
+        return userRepository.findAllByActiveIsTrue();
+    }
+
+    @Override
+    public List<User> getAllInactiveUsers() {
+        return userRepository.findAllByActiveIsFalse();
+    }
+
+    @Override
+    public List<User> getAllUsersByRole(String roleName) {
+        return userRepository.findAllByRoles_RoleName(roleName);
+    }
+
+    @Override
+    public List<User> getAllActiveUsersByRole(String roleName) {
+        return userRepository.findAllByRoles_RoleNameAndActiveIsTrue(roleName);
+    }
+
+    @Override
+    public List<User> getAllInactiveUsersByRole(String roleName) {
+        return userRepository.findAllByRoles_RoleNameAndActiveIsFalse(roleName);
+    }
+
+    @Override
+    public List<Role> getAllRoles() {
+        return roleRepository.findAll();
+    }
+
+    @Override
+    public List<Role> getAllActiveRoles() {
+        return roleRepository.findAllByActiveIsTrue();
+    }
+
+    @Override
+    public List<Role> getAllInactiveRoles() {
+        return roleRepository.findAllByActiveIsFalse();
+    }
+
+    @Override
+    public List<Role> getAllRolesByUser(Long userId) {
+        return roleRepository.findAllByUsers_UserId(userId);
+    }
+
+    @Override
+    public List<Role> getAllRolesByUser(String email) {
+        return roleRepository.findAllByUsers_Email(email);
+    }
+
+    @Override
+    public List<User> activateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
+        List<User> activatedUsers = new ArrayList<>();
+        for(Map.Entry<Long, User> entry : userRolesMap.entrySet()) {
+            activatedUsers.add(userService.reactivateUser(entry.getKey(), entry.getValue()));
+        }
+        return activatedUsers;
+    }
+
+    @Override
+    public List<User> deactivateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
+        List<User> deactivatedUsers = new ArrayList<>();
+        for(Map.Entry<Long, User> entry : userRolesMap.entrySet()) {
+            deactivatedUsers.add(userService.deactivateUser(entry.getKey(), entry.getValue()));
+        }
+        return deactivatedUsers;
+    }
+
+    @Override
+    public List<User> addUsers(List<User> users) throws UserAlreadyExistsException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        List<User> createdUsers = new ArrayList<>();
+        for (User user : users) {
+            createdUsers.add(userService.createUser(user));
+        }
+        return createdUsers;
+    }
+
+    @Override
+    public List<User> updateUsers(Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        List<User> updatedUsers = new ArrayList<>();
+        for(Map.Entry<Long, User> entry : usersRolesMap.entrySet()) {
+            updatedUsers.add(userService.updateUser(entry.getKey(), entry.getValue()));
+        }
+        return updatedUsers;
+    }
+
+    @Override
+    public List<User> replaceUsers(Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        List<User> replacedUsers = new ArrayList<>();
+        for(Map.Entry<Long, User> entry : usersRolesMap.entrySet()) {
+            replacedUsers.add(userService.replaceUser(entry.getKey(), entry.getValue()));
+        }
+        return replacedUsers;
+    }
+
+    @Override
+    public User addUser(User user) throws UserAlreadyExistsException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        return userService.createUser(user);
+    }
+
+    @Override
+    public User updateUser(Long id, User user) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        return userService.updateUser(id, user);
+    }
+
+    @Override
+    public User replaceUser(Long id, User user) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        return userService.replaceUser(id, user);
+    }
+
+    @Override
+    public User activateUser(Long id, User user) throws UserNotFoundException, InvalidUserDetailsException {
+        return userService.reactivateUser(id, user);
+    }
+
+    @Override
+    public User deactivateUser(Long id, User user) throws UserNotFoundException, InvalidUserDetailsException {
+        return userService.deactivateUser(id, user);
+    }
+
+    @Override
+    public List<User> assignRoles(Map<User, List<Role>> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+
         return List.of();
     }
 
     @Override
-    public List<User> deactivateUsers(List<User> users) {
+    public List<User> updateRolesToUsers(Map<User, List<Role>> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
         return List.of();
     }
 
     @Override
-    public List<User> addUsers(List<User> users) {
+    public List<User> replaceRolesToUsers(Map<User, List<Role>> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
         return List.of();
     }
 
     @Override
-    public List<User> updateUsers(List<User> users) {
-        return List.of();
-    }
-
-    @Override
-    public List<User> replaceUsers(List<User> users) {
-        return List.of();
-    }
-
-    @Override
-    public User addUser(User user) {
+    public User assignRoles(User user, List<Role> roles) throws UserNotFoundException {
         return null;
     }
 
     @Override
-    public User updateUser(User user) {
+    public User updateRoles(User user, List<Role> roles) throws UserNotFoundException {
         return null;
     }
 
     @Override
-    public User replaceUser(User user) {
+    public User replaceRoles(User user, List<Role> roles) throws UserNotFoundException {
         return null;
     }
 
     @Override
-    public User activateUser(User user) {
+    public List<Role> addRoles(List<Role> roles) throws InvalidRoleDetailsException {
+        return List.of();
+    }
+
+    @Override
+    public List<Role> updateRoles(List<Role> roles) throws InvalidRoleDetailsException {
+        return List.of();
+    }
+
+    @Override
+    public List<Role> replaceRoles(List<Role> roles) throws InvalidRoleDetailsException {
+        return List.of();
+    }
+
+    @Override
+    public List<Role> activateRoles(List<Role> roles) throws InvalidRoleDetailsException {
+        return List.of();
+    }
+
+    @Override
+    public List<Role> deactivateRoles(List<Role> roles) throws InvalidRoleDetailsException {
+        return List.of();
+    }
+
+    @Override
+    public Role addRole(Role role) throws InvalidRoleDetailsException {
         return null;
     }
 
     @Override
-    public User deactivateUser(User user) {
+    public Role updateRole(Role role) throws InvalidRoleDetailsException {
         return null;
     }
 
     @Override
-    public List<User> addRolesToUsers(List<User> users) {
-        return List.of();
-    }
-
-    @Override
-    public List<User> updateRolesToUsers(List<User> users) {
-        return List.of();
-    }
-
-    @Override
-    public List<User> replaceRolesToUsers(List<User> users) {
-        return List.of();
-    }
-
-    @Override
-    public List<Role> addRoles(List<Role> roles) {
-        return List.of();
-    }
-
-    @Override
-    public List<Role> updateRoles(List<Role> roles) {
-        return List.of();
-    }
-
-    @Override
-    public List<Role> replaceRoles(List<Role> roles) {
-        return List.of();
-    }
-
-    @Override
-    public List<Role> activateRoles(List<Role> roles) {
-        return List.of();
-    }
-
-    @Override
-    public List<Role> deactivateRoles(List<Role> roles) {
-        return List.of();
-    }
-
-    @Override
-    public Role addRole(Role role) {
+    public Role replaceRole(Role role) throws InvalidRoleDetailsException {
         return null;
     }
 
     @Override
-    public Role updateRole(Role role) {
+    public Role activateRole(Role role) throws InvalidRoleDetailsException {
         return null;
     }
 
     @Override
-    public Role replaceRole(Role role) {
-        return null;
-    }
-
-    @Override
-    public Role activateRole(Role role) {
-        return null;
-    }
-
-    @Override
-    public Role deactivateRole(Role role) {
+    public Role deactivateRole(Role role) throws InvalidRoleDetailsException {
         return null;
     }
 }

@@ -1,112 +1,100 @@
 package com.ecommerce.user_service.controller;
 
+import com.ecommerce.user_service.exceptions.InvalidRoleDetailsException;
+import com.ecommerce.user_service.exceptions.InvalidUserDetailsException;
+import com.ecommerce.user_service.exceptions.UserNotFoundException;
 import com.ecommerce.user_service.models.Role;
 import com.ecommerce.user_service.models.User;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import com.ecommerce.user_service.services.AdminService;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/admin")//({"/admin/**","/admin"})
 public class AdminController {
 
-    public AdminController() {
+    AdminService adminService;
 
+    public AdminController(AdminService adminService) {
+        this.adminService = adminService;
     }
 
-    @PostMapping
+    @GetMapping
     public List<User> getAllUsers() {
-
+        return adminService.getAllUsers();
     }
 
-    @PostMapping
+    @GetMapping
+    public List<User> getActiveUsers() {
+        return adminService.getAllActiveUsers();
+    }
+
+    @GetMapping
+    public List<User> getInactiveUsers() {
+        return adminService.getAllInactiveUsers();
+    }
+
+    @GetMapping
+    public List<User> getUsersByRole(String roleName) {
+        return adminService.getAllUsersByRole(roleName);
+    }
+
+    @GetMapping
+    public List<User> getActiveUsersByRole(String roleName) {
+        return adminService.getAllActiveUsersByRole(roleName);
+    }
+
+    @GetMapping
+    public List<User> getInactiveUsersByRole(String roleName) {
+        return adminService.getAllInactiveUsersByRole(roleName);
+    }
+
+    @GetMapping
     public List<Role> getAllRoles() {
-
+        return adminService.getAllRoles();
     }
 
-    @PostMapping
-    public List<User> updateUsersInBulk() {
-
+    @GetMapping
+    public List<Role> getActiveRoles() {
+        return adminService.getAllActiveRoles();
     }
 
-    @PostMapping
-    public List<Role> updateRolesInBulk() {
-
+    @GetMapping
+    public List<Role> getInactiveRoles() {
+        return adminService.getAllInactiveRoles();
     }
 
-    @PostMapping
-    public List<User> deleteUsersInBulk() {
-
+    @GetMapping
+    public List<Role> getRolesByUserId(Long userId) {
+        return adminService.getAllRolesByUser(userId);
     }
 
-    @PostMapping
-    public List<Role> deleteRolesInBulk() {
-
+    @GetMapping
+    public List<Role> getRolesByUserEmail(String email) {
+        return adminService.getAllRolesByUser(email);
     }
 
-    @PostMapping
-    public List<User> softDeleteUsersInBulk() {
-
+    @PatchMapping
+    public List<User> activateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
+        return adminService.activateUsers(userRolesMap);
     }
 
-    @PostMapping
-    public List<Role> softDeleteRolesInBulk() {
-
+    @PatchMapping
+    public List<User> deactivateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
+        return adminService.deactivateUsers(userRolesMap);
     }
 
-    @PostMapping
-    public List<User> activateUsersInBulk() {
-
+    @PatchMapping
+    public List<User> updateUsers(Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        return adminService.updateUsers(usersRolesMap);
     }
 
-    @PostMapping
-    public List<Role> activateRolesInBulk() {
-
+    @PutMapping
+    public List<User> replaceUsers(Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        return adminService.replaceUsers(usersRolesMap);
     }
-
-    @PostMapping
-    public List<User> deactivateUsersInBulk() {
-
-    }
-
-    @PostMapping
-    public List<Role> deactivateRolesInBulk() {
-
-    }
-
-    @PostMapping
-    public List<User> addUsersInBulk() {
-
-    }
-
-    @PostMapping
-    public List<Role> addRolesInBulk() {
-
-    }
-
-    @PostMapping
-    public List<User> replaceUsersInBulk() {
-
-    }
-
-    @PostMapping
-    public List<Role> replaceRolesInBulk() {
-
-    }
-
-    @PostMapping
-    public List<User> updateUsersInBulk() {
-
-    }
-
-    @PostMapping
-    public List<Role> updateRolesInBulk() {
-
-    }
-
-
 
 
 }
