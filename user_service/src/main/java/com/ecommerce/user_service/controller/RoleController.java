@@ -20,33 +20,37 @@ public class RoleController {
 
     @PostMapping//({"/role/", "/role"})
     public ResponseEntity<RoleResDto> addRole(@RequestBody RoleReqDto roleReqDto) throws InvalidRoleDetailsException {
-         roleService.createRole(Role.fromDto(roleReqDto));
-
+         Role role = roleService.createRole(Role.fromDto(roleReqDto));
+         return ResponseEntity.ok(role.toDto());
     }
 
-    @PatchMapping//({"/role/", "/role"})
-    public ResponseEntity<RoleResDto> updateRole(@RequestBody RoleReqDto roleReqDto) {
-
+    @PatchMapping("/{id}")//({"/role/", "/role"})
+    public ResponseEntity<RoleResDto> updateRole(@PathVariable Long id, @RequestBody RoleReqDto roleReqDto) throws InvalidRoleDetailsException {
+        Role role = roleService.updateRole(id, Role.fromDto(roleReqDto));
+        return ResponseEntity.accepted().body(role.toDto());
     }
 
-    @PutMapping//({"/role/", "/role"})
-    public ResponseEntity<RoleResDto> replaceRole(@RequestBody RoleReqDto roleReqDto) {
-
+    @PutMapping("/{id}")//({"/role/", "/role"})
+    public ResponseEntity<RoleResDto> replaceRole(@PathVariable Long id, @RequestBody RoleReqDto roleReqDto) throws InvalidRoleDetailsException {
+        Role role = roleService.replaceRole(id, Role.fromDto(roleReqDto));
+        return ResponseEntity.accepted().body(role.toDto());
     }
 
-    @DeleteMapping//({"/role/", "/role"})
-    public ResponseEntity<RoleResDto> softDeleteRole(@RequestBody RoleReqDto roleReqDto) {
-
+    @DeleteMapping("/{id}")//({"/role/", "/role"})
+    public ResponseEntity<RoleResDto> softDeleteRole(@PathVariable Long id, @RequestBody RoleReqDto roleReqDto) throws InvalidRoleDetailsException {
+        Role role = roleService.deactivateRole(id, Role.fromDto(roleReqDto));
+        return ResponseEntity.accepted().body(role.toDto());
     }
 
-    @PostMapping//({"/role/", "/role"})
-    public ResponseEntity<RoleResDto> activateRole(@RequestBody RoleReqDto roleReqDto) {
-
+    @PatchMapping("/{id}")//({"/role/", "/role"})
+    public ResponseEntity<RoleResDto> activateRole(@PathVariable Long id, @RequestBody RoleReqDto roleReqDto) throws InvalidRoleDetailsException {
+        Role role = roleService.activateRole(id, Role.fromDto(roleReqDto));
+        return ResponseEntity.accepted().body(role.toDto());
     }
 
-    @PostMapping//({"/role/", "/role"})
-    public ResponseEntity<RoleResDto> deactivateRole(@RequestBody RoleReqDto roleReqDto) {
-
+    @PatchMapping("/{id}")//({"/role/", "/role"})
+    public ResponseEntity<RoleResDto> deactivateRole(@PathVariable Long id, @RequestBody RoleReqDto roleReqDto) throws InvalidRoleDetailsException {
+        Role role = roleService.deactivateRole(id, Role.fromDto(roleReqDto));
+        return ResponseEntity.accepted().body(role.toDto());
     }
-
 }

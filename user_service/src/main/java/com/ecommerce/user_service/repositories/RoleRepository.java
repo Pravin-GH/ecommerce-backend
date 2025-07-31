@@ -5,10 +5,12 @@ import lombok.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
+@Repository
 public interface RoleRepository extends JpaRepository<Role, Long> {
     @Override @NonNull
     List<Role> findAll();
@@ -26,4 +28,11 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     void delete(@NonNull Role entity);
 
 
+    List<Role> findAllByActiveIsTrue();
+
+    List<Role> findAllByActiveIsFalse();
+
+    List<Role> findAllByUsers_UserId(Long userId);
+
+    List<Role> findAllByUsers_Email(String email);
 }

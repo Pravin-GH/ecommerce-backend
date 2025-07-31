@@ -16,13 +16,17 @@ public class Role extends BaseModel {
     private String roleName;
     private String roleDescription;
 //    private String roleType;
-    private boolean isActive;
+    private Boolean isActive = true;
 
-    @OneToMany(mappedBy = "roles", fetch = FetchType.EAGER, targetEntity = UserType.class, cascade = CascadeType.PERSIST)
-    private List<UserType> userStatus;
+//    For future: to add user status per role type
+//    @OneToMany(mappedBy = "roles", fetch = FetchType.EAGER, targetEntity = UserType.class, cascade = CascadeType.PERSIST)
+//    private List<UserType> userStatus;
 
-    public String validateCreateReplaceRole() {
+    public String validateCreateRole() {
         StringBuilder errors = new StringBuilder();
+        if(this.id == null || this.id < 0) {
+            errors.append("Role id cannot be null or negative, must be default (0).<br>");
+        }
         if (this.roleName == null || this.roleName.isEmpty()){
             errors.append("Role name cannot be empty.<br>");
         }
@@ -32,7 +36,7 @@ public class Role extends BaseModel {
     public String validateUpdateReplaceRole() {
         StringBuilder errors = new StringBuilder();
         if(this.id == null || this.id < 0) {
-            errors.append("Role id cannot be null or negative.<br>");
+            errors.append("Role id cannot be null, default (0) or negative.<br>");
         }
 
         if (this.roleName == null || this.roleName.isEmpty()){
@@ -58,5 +62,13 @@ public class Role extends BaseModel {
         roleResDto.setRoleDescription(this.roleDescription);
         roleResDto.setActive(this.isActive);
         return roleResDto;
+    }
+
+    public boolean isIdPresent() {
+        return super.getId() > 0;
+    }
+
+    public boolean isNamePresent() {
+        return this.roleName != null && !this.roleName.isEmpty();
     }
 }
