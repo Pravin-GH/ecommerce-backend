@@ -1,5 +1,7 @@
 package com.ecommerce.user_service.models;
 
+import com.ecommerce.user_service.dtos.RoleReqDto;
+import com.ecommerce.user_service.dtos.SignUpUserDto;
 import com.ecommerce.user_service.dtos.UserReqDto;
 import com.ecommerce.user_service.dtos.UserResDto;
 import jakarta.persistence.*;
@@ -12,16 +14,34 @@ import java.util.List;
 @Getter
 @Entity(name = "users")
 public class User extends BaseModel {
+    @Column(nullable = false)
+    private String title;
+    @Column(nullable = false)
     private String firstName;
     private String lastName;
+
+//For future use
+    private String Address;
+    private String City;
+    private String State;
+    private String ZipCode;
+
+    @Column(nullable = false)
+    private String Phone;
+
     @Column(unique = true, nullable = false)
     private String email;
+
     @Column(nullable = false)
     private String password;
+
     private boolean isActive = true;
 
+//For email verification
+    private boolean isVerified = false;
+
     @OneToOne(fetch = FetchType.EAGER, cascade = CascadeType.PERSIST, targetEntity = UserType.class)
-    private UserType status;
+    private UserType userType;
 
     @ManyToMany(mappedBy = "users", fetch = FetchType.EAGER, targetEntity = Role.class, cascade = CascadeType.PERSIST)
     private List<Role> roles;
@@ -37,6 +57,14 @@ public class User extends BaseModel {
 
         if((this.firstName == null || this.firstName.isEmpty()) || (this.lastName == null || this.lastName.isEmpty())) {
             errors.append("First name Or last name cannot be empty.");
+        }
+
+        if(this.title == null || this.title.isEmpty()) {
+            errors.append("Title cannot be empty.");
+        }
+
+        if(this.Phone == null || this.Phone.isEmpty()) {
+            errors.append("Phone cannot be empty.");
         }
 
         return errors.toString();
@@ -56,6 +84,15 @@ public class User extends BaseModel {
         if((this.firstName == null || this.firstName.isEmpty()) || (this.lastName == null || this.lastName.isEmpty())) {
             errors.append("First name Or last name cannot be empty.");
         }
+
+        if(this.title == null || this.title.isEmpty()) {
+            errors.append("Title cannot be empty.");
+        }
+
+        if(this.Phone == null || this.Phone.isEmpty()) {
+            errors.append("Phone cannot be empty.");
+        }
+
         return errors.toString();
     }
 
@@ -65,9 +102,26 @@ public class User extends BaseModel {
         user.lastName = userReqDto.getLastName();
         user.email = userReqDto.getEmail();
         user.password = userReqDto.getPassword();
-        user.roles = userReqDto.getRoles().stream().map(Role::fromDto).toList();
+//        user.roles = userReqDto.getRoles().stream().map(Role::fromDto).toList();
+        user.roles = List.of(Role.fromDto(userReqDto.getRole()));
+
         return user;
     }
+
+    public static User fromDto(SignUpUserDto signUpUserDto) {
+        User user = new User();
+        user.firstName = signUpUserDto.getFirstName();
+        user.lastName = signUpUserDto.getLastName();
+        user.email = signUpUserDto.getEmail();
+        user.password = signUpUserDto.getPassword();
+//        user.roles = userReqDto.getRoles().stream().map(Role::fromDto).toList();
+        Role role = new Role();
+        role.setRoleName(signUpUserDto.getRoleName());
+        user.roles = List.of(role);
+
+        return user;
+    }
+
 
     public UserResDto toDto() {
         UserResDto userResDto = new UserResDto();

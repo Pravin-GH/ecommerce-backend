@@ -2,7 +2,6 @@ package com.ecommerce.user_service.repositories;
 
 import com.ecommerce.user_service.models.User;
 import lombok.NonNull;
-import org.antlr.v4.runtime.misc.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -21,8 +20,30 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Override @NonNull
     Page<User> findAll(@NonNull Pageable pageable);
 
+    List<User> findAllByActiveIsTrue();
+    Page<User> findAllByActiveIsTrue(Pageable pageable);
+    List<User> findAllByActiveIsFalse();
+    Page<User> findAllByActiveIsFalse(Pageable pageable);
+
+    List<User> findAllByRoles_RoleName(String roleName);
+    Page<User> findAllByRoles_RoleName(String roleName, Pageable pageable);
+
+    List<User> findAllByRoles_RoleNameAndActiveIsTrue(String roleName);
+    Page<User> findAllByRoles_RoleNameAndActiveIsTrue(String roleName, Pageable pageable);
+    List<User> findAllByRoles_RoleNameAndActiveIsFalse(String roleName);
+    Page<User> findAllByRoles_RoleNameAndActiveIsFalse(String roleName, Pageable pageable);
+
+
+
+
+    Optional<User> findById(Long id);
+    Optional<User> findByIdAndEmail(Long id, String email);
+    Optional<User> findByEmailAndActiveIsTrue(String email);
+    Optional<User> findByIdAndEmailAndActiveIsTrue(Long id, String email);
     Optional<User> findByEmail(String email);
     Optional<User> findByFirstNameAndLastName(String firstName, String lastName);
+    Optional<User> findByEmailAndPassword(String email, String password);
+    Optional<User> findByEmailAndPasswordAndActiveIsTrue(String email, String password);
     Page<User> findByFirstNameAndLastName(String firstName, String lastName, Pageable pageable);
     List<User> findByRoles_RoleName(String roleName);
     Page<User> findByRoles_RoleName(String roleName, Pageable pageable);
@@ -52,6 +73,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Modifying @Query("UPDATE users u SET u.password = :password WHERE u.id = :userId")
     /*int*/ boolean updatePassword(@Param("userId") Long userId, @Param("password") String newPassword);
+
+
 
 //    List<User> findByFirstNameContainingIgnoreCase(String namePart);
 //    List<User> findByLastNameContainingIgnoreCase(String namePart);

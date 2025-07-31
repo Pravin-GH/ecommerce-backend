@@ -18,6 +18,7 @@ public class UserSession extends BaseModel {
     private Long userId;
     @Column(nullable = false)
     private String email;
+    private boolean isActive = true;
 
     public SessionDto toLoginResDto() {
         SessionDto loginResDto = new SessionDto();

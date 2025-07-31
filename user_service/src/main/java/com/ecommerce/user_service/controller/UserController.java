@@ -1,10 +1,7 @@
 package com.ecommerce.user_service.controller;
 
 import com.ecommerce.user_service.dtos.*;
-import com.ecommerce.user_service.exceptions.InvalidCredentialsException;
-import com.ecommerce.user_service.exceptions.InvalidUserDetailsException;
-import com.ecommerce.user_service.exceptions.UserAlreadyExistsException;
-import com.ecommerce.user_service.exceptions.UserNotFoundException;
+import com.ecommerce.user_service.exceptions.*;
 import com.ecommerce.user_service.models.User;
 import com.ecommerce.user_service.models.UserSession;
 import com.ecommerce.user_service.services.UserService;
@@ -22,10 +19,18 @@ public class UserController {
     }
 
     @PostMapping({"/signup/", "/signup"})
-    public ResponseEntity<UserResDto> signUp(@RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException, UserAlreadyExistsException {
-        User user = User.fromDto(userReqDto);
-        User savedUser = userService.addUser(user);
+    public ResponseEntity<UserResDto> signUp(@RequestBody SignUpUserDto signUpUserDto) throws UserNotFoundException,
+            InvalidUserDetailsException, UserAlreadyExistsException, InvalidRoleDetailsException {
+        User user = User.fromDto(signUpUserDto);
+        User savedUser = userService.signUp(user);
 
+        return ResponseEntity.ok(savedUser.toDto());
+    }
+
+    @PostMapping({"/create/", "/create"})
+    public ResponseEntity<UserResDto> createUser(@RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException, UserAlreadyExistsException {
+        User user = User.fromDto(userReqDto);
+        User savedUser = userService.createUser(user);
         return ResponseEntity.ok(savedUser.toDto());
     }
 
@@ -41,32 +46,31 @@ public class UserController {
         userService.logout(sessionDto.getAccessToken());
 
         return ResponseEntity.ok("Successfully Logged out!");
-
     }
 
-    @PatchMapping //({"/user/", "/user"})
-    public ResponseEntity<UserResDto> updateUser(@RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException {
-        User user = userService.updateUser(User.fromDto(userReqDto));
+    @PatchMapping ("/{id}")
+    public ResponseEntity<UserResDto> updateUser(@PathVariable Long id, @RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        User user = userService.updateUser(id, User.fromDto(userReqDto));
         return ResponseEntity.accepted().body(user.toDto());
     }
 
-    @PutMapping//({"/user/", "/user"})
-    public ResponseEntity<UserResDto> replaceUser(@RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException {
-        User user = userService.replaceUser(User.fromDto(userReqDto));
-
-        return ResponseEntity.accepted().body(user.toDto());
-    }
-
-    @DeleteMapping//({"/user/", "/user"})
-    public ResponseEntity<UserResDto> deactivateUser(@RequestBody UserReqDto userReqDto) throws UserNotFoundException {
-        User user = userService.deactivateUser(User.fromDto(userReqDto));
+    @PutMapping("/{id}")
+    public ResponseEntity<UserResDto> replaceUser(@PathVariable Long id, @RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+        User user = userService.replaceUser(id, User.fromDto(userReqDto));
 
         return ResponseEntity.accepted().body(user.toDto());
     }
 
-    @PostMapping
-    public ResponseEntity<UserResDto> reactivateUser(@RequestBody UserReqDto userReqDto) throws UserNotFoundException {
-        User user = userService.reactivateUser(User.fromDto(userReqDto));
+    @DeleteMapping("/{id}")
+    public ResponseEntity<UserResDto> deactivateUser(@PathVariable Long id, @RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException {
+        User user = userService.deactivateUser(id, User.fromDto(userReqDto));
+
+        return ResponseEntity.accepted().body(user.toDto());
+    }
+
+    @PostMapping("/{id}")
+    public ResponseEntity<UserResDto> reactivateUser(@PathVariable Long id, @RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException {
+        User user = userService.reactivateUser(id, User.fromDto(userReqDto));
 
         return ResponseEntity.accepted().body(user.toDto());
     }
