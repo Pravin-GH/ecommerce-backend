@@ -60,7 +60,7 @@ public class Category extends BaseModel {
     }
 
     public boolean isCategoryNamePresent() {
-        return categoryName != null || !categoryName.isEmpty();
+        return categoryName != null && !categoryName.isEmpty();
     }
 
     public String toString() {
@@ -72,7 +72,7 @@ public class Category extends BaseModel {
     }
 
     public boolean equalsIgnoreEmpty(String categoryName) {
-        if (categoryName == null || categoryName.equals(""))
+        if (categoryName == null || categoryName.isEmpty()) //categoryName.equals("")
             return true;
 
         if (this.categoryName == null)
