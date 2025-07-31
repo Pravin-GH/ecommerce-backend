@@ -28,6 +28,7 @@ public class User extends BaseModel {
 
     @Column(nullable = false)
     private String Phone;
+    private String profession;
 
     @Column(unique = true, nullable = false)
     private String email;
@@ -35,15 +36,21 @@ public class User extends BaseModel {
     @Column(nullable = false)
     private String password;
 
-    private boolean isActive = true;
+    private Boolean isActive = true;
 
 //For email verification
-    private boolean isVerified = false;
+    private Boolean isVerified = false;
 
     @OneToOne(fetch = FetchType.EAGER, cascade = CascadeType.PERSIST, targetEntity = UserType.class)
     private UserType userType;
 
-    @ManyToMany(mappedBy = "users", fetch = FetchType.EAGER, targetEntity = Role.class, cascade = CascadeType.PERSIST)
+
+    @ManyToMany(fetch = FetchType.EAGER, targetEntity = Role.class, cascade = CascadeType.PERSIST)
+    @JoinTable(
+            name = "mtm_users_roles",
+            joinColumns = @JoinColumn(name = "user_id", nullable = false),
+            inverseJoinColumns = @JoinColumn(name = "role_id")
+    )
     private List<Role> roles;
 
     public String validateCreateUser() {

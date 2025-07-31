@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Setter
@@ -21,6 +22,9 @@ public class Role extends BaseModel {
 //    For future: to add user status per role type
 //    @OneToMany(mappedBy = "roles", fetch = FetchType.EAGER, targetEntity = UserType.class, cascade = CascadeType.PERSIST)
 //    private List<UserType> userStatus;
+
+    @ManyToMany(mappedBy = "roles", fetch = FetchType.LAZY, cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    private List<User> users;// = new ArrayList<>();
 
     public String validateCreateRole() {
         StringBuilder errors = new StringBuilder();

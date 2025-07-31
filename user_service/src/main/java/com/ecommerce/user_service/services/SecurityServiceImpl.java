@@ -23,12 +23,12 @@ public class SecurityServiceImpl implements SecurityService {
     public UserSession login(User user) throws UserNotFoundException, InvalidCredentialsException {
 
         UserSession userSession = null;
-        Optional<UserSession> userSessionOptional = securityRepository.findByEmailAndActiveIsTrue(user.getEmail());
+        Optional<UserSession> userSessionOptional = securityRepository.findByEmailAndIsActiveIsTrue(user.getEmail());
 
         if(userSessionOptional.isEmpty()) {
             userSession = new UserSession();
             userSession.setToken("TOKEN - " + user.getEmail() + " - " + System.currentTimeMillis());
-            userSession.setActive(true);
+            userSession.setIsActive(true);
             userSession.setUserId(user.getId());
             userSession.setEmail(user.getEmail());
             userSession.setValidBy(System.currentTimeMillis() + 1000 * 60 * 60 * 24 * ApplicationConfig.tokenValidityInDays);

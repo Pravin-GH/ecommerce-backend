@@ -20,30 +20,30 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Override @NonNull
     Page<User> findAll(@NonNull Pageable pageable);
 
-    List<User> findAllByActiveIsTrue();
-    Page<User> findAllByActiveIsTrue(Pageable pageable);
-    List<User> findAllByActiveIsFalse();
-    Page<User> findAllByActiveIsFalse(Pageable pageable);
+    List<User> findAllByIsActiveIsTrue();
+    Page<User> findAllByIsActiveIsTrue(Pageable pageable);
+    List<User> findAllByIsActiveIsFalse();
+    Page<User> findAllByIsActiveIsFalse(Pageable pageable);
 
     List<User> findAllByRoles_RoleName(String roleName);
     Page<User> findAllByRoles_RoleName(String roleName, Pageable pageable);
 
-    List<User> findAllByRoles_RoleNameAndActiveIsTrue(String roleName);
-    Page<User> findAllByRoles_RoleNameAndActiveIsTrue(String roleName, Pageable pageable);
-    List<User> findAllByRoles_RoleNameAndActiveIsFalse(String roleName);
-    Page<User> findAllByRoles_RoleNameAndActiveIsFalse(String roleName, Pageable pageable);
+    List<User> findAllByRoles_RoleNameAndIsActiveTrue(String roleName);
+    Page<User> findAllByRoles_RoleNameAndIsActiveTrue(String roleName, Pageable pageable);
+    List<User> findAllByRoles_RoleNameAndIsActiveIsFalse(String roleName);
+    Page<User> findAllByRoles_RoleNameAndIsActiveIsFalse(String roleName, Pageable pageable);
 
 
 
 
     Optional<User> findById(Long id);
     Optional<User> findByIdAndEmail(Long id, String email);
-    Optional<User> findByEmailAndActiveIsTrue(String email);
-    Optional<User> findByIdAndEmailAndActiveIsTrue(Long id, String email);
+    Optional<User> findByEmailAndIsActiveIsTrue(String email);
+    Optional<User> findByIdAndEmailAndIsActiveIsTrue(Long id, String email);
     Optional<User> findByEmail(String email);
     Optional<User> findByFirstNameAndLastName(String firstName, String lastName);
     Optional<User> findByEmailAndPassword(String email, String password);
-    Optional<User> findByEmailAndPasswordAndActiveIsTrue(String email, String password);
+    Optional<User> findByEmailAndPasswordAndIsActiveIsTrue(String email, String password);
     Page<User> findByFirstNameAndLastName(String firstName, String lastName, Pageable pageable);
     List<User> findByRoles_RoleName(String roleName);
     Page<User> findByRoles_RoleName(String roleName, Pageable pageable);

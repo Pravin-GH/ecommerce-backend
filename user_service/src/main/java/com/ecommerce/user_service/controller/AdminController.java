@@ -21,80 +21,83 @@ public class AdminController {
         this.adminService = adminService;
     }
 
-    @GetMapping
+    @GetMapping({"/users", "/users/"})
     public List<User> getAllUsers() {
         return adminService.getAllUsers();
     }
 
-    @GetMapping
+    @GetMapping({"/users/active", "/users/active/"})
     public List<User> getActiveUsers() {
         return adminService.getAllActiveUsers();
     }
 
-    @GetMapping
+    @GetMapping({"/users/inactive", "/users/inactive/"})
     public List<User> getInactiveUsers() {
         return adminService.getAllInactiveUsers();
     }
 
-    @GetMapping
-    public List<User> getUsersByRole(String roleName) {
+    @GetMapping({"/users/{roleName}", "/roles/{roleName}/"})
+    public List<User> getUsersByRole(@PathVariable String roleName) {
         return adminService.getAllUsersByRole(roleName);
     }
 
-    @GetMapping
-    public List<User> getActiveUsersByRole(String roleName) {
+    @GetMapping({"/users/active/{roleName}", "/users/active/{roleName}/"})
+    public List<User> getActiveUsersByRole(@PathVariable String roleName) {
         return adminService.getAllActiveUsersByRole(roleName);
     }
 
-    @GetMapping
-    public List<User> getInactiveUsersByRole(String roleName) {
+    @GetMapping({"/users/inactive/{roleName}", "/users/inactive/{roleName}/"})
+    public List<User> getInactiveUsersByRole(@PathVariable String roleName) {
         return adminService.getAllInactiveUsersByRole(roleName);
     }
 
-    @GetMapping
+    @GetMapping({"/roles", "/roles/"})
     public List<Role> getAllRoles() {
         return adminService.getAllRoles();
     }
 
-    @GetMapping
+    @GetMapping({"/roles/active", "/roles/active/"})
     public List<Role> getActiveRoles() {
         return adminService.getAllActiveRoles();
     }
 
-    @GetMapping
+    @GetMapping({"/roles/inactive", "/roles/inactive/"})
     public List<Role> getInactiveRoles() {
         return adminService.getAllInactiveRoles();
     }
 
-    @GetMapping
-    public List<Role> getRolesByUserId(Long userId) {
+    @GetMapping({"/roles/{userId}", "/roles/{userId}/"})
+    public List<Role> getRolesByUserId(@PathVariable Long userId) {
         return adminService.getAllRolesByUser(userId);
     }
 
-    @GetMapping
-    public List<Role> getRolesByUserEmail(String email) {
+    @GetMapping({"/roles/{email}", "/roles/{email}/"})
+    public List<Role> getRolesByUserEmail(@PathVariable String email) {
         return adminService.getAllRolesByUser(email);
     }
 
-    @PatchMapping
-    public List<User> activateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
+    @PatchMapping({"/users/activate", "/users/activate/"})
+    public List<User> activateUsers(@RequestBody Map<Long, User> userRolesMap) throws UserNotFoundException,
+            InvalidUserDetailsException {
         return adminService.activateUsers(userRolesMap);
     }
 
-    @PatchMapping
-    public List<User> deactivateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
+    @PatchMapping({"/users/deactivate", "/users/deactivate/"})
+    public List<User> deactivateUsers(@RequestBody Map<Long, User> userRolesMap) throws UserNotFoundException,
+            InvalidUserDetailsException {
         return adminService.deactivateUsers(userRolesMap);
     }
 
-    @PatchMapping
-    public List<User> updateUsers(Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+    @PatchMapping({"/users", "/users/"})
+    public List<User> updateUsers(@RequestBody Map<Long, User> usersRolesMap) throws UserNotFoundException,
+            InvalidUserDetailsException, InvalidRoleDetailsException {
         return adminService.updateUsers(usersRolesMap);
     }
 
-    @PutMapping
-    public List<User> replaceUsers(Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+    @PutMapping({"/users", "/users/"})
+    public List<User> replaceUsers(@RequestBody Map<Long, User> usersRolesMap) throws UserNotFoundException,
+            InvalidUserDetailsException, InvalidRoleDetailsException {
         return adminService.replaceUsers(usersRolesMap);
     }
-
 
 }

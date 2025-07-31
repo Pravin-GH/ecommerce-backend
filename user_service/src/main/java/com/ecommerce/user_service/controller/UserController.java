@@ -68,7 +68,7 @@ public class UserController {
         return ResponseEntity.accepted().body(user.toDto());
     }
 
-    @PostMapping("/{id}")
+    @PostMapping({"/activate/{id}", "/activate/{id}/"})
     public ResponseEntity<UserResDto> reactivateUser(@PathVariable Long id, @RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException {
         User user = userService.reactivateUser(id, User.fromDto(userReqDto));
 

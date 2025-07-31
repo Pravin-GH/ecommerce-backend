@@ -64,7 +64,7 @@ public class UserServiceImpl implements UserService {
 //        password = securityService.encodePassword(password);
 
         User user = userRepository.findByEmailAndPassword(email, password).orElseThrow(() -> new InvalidCredentialsException("Invalid credentials."));
-        if(!user.isActive()) throw new UserNotFoundException("User with email " + email + " is not active.");
+        if(!user.getIsActive()) throw new UserNotFoundException("User with email " + email + " is not active.");
 
         return securityService.login(user);
     }
@@ -123,7 +123,7 @@ public class UserServiceImpl implements UserService {
         Optional<User> userOptional = userRepository.findByIdAndEmail(user.getId(), user.getEmail());
         if(userOptional.isEmpty()) throw new UserNotFoundException("User with ID " + user.getId() + " not found.");
 
-        userOptional.get().setActive(false);
+        userOptional.get().setIsActive(false);
 
         return userRepository.save(userOptional.get());
     }
@@ -137,7 +137,7 @@ public class UserServiceImpl implements UserService {
         Optional<User> userOptional = userRepository.findByIdAndEmail(user.getId(), user.getEmail());
         if(userOptional.isEmpty()) throw new UserNotFoundException("User with ID " + user.getId() + " not found.");
 
-        userOptional.get().setActive(true);
+        userOptional.get().setIsActive(true);
 
         return userRepository.save(userOptional.get());
     }
@@ -204,7 +204,7 @@ public class UserServiceImpl implements UserService {
     private User validateUpdateReplaceUserAndRoles(Long id, User user) throws InvalidUserDetailsException, InvalidRoleDetailsException, UserNotFoundException {
         validateUpdateReplaceUser(id, user);
 
-        Optional<User> userOptional = userRepository.findByIdAndEmailAndActiveIsTrue(id, user.getEmail());
+        Optional<User> userOptional = userRepository.findByIdAndEmailAndIsActiveIsTrue(id, user.getEmail());
         if(userOptional.isEmpty()) throw new UserNotFoundException("User with ID " + id + " and email " + user.getEmail() + " is not found.");
 
         return userOptional.get();

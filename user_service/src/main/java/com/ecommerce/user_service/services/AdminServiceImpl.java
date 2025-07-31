@@ -36,12 +36,12 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     public List<User> getAllActiveUsers() {
-        return userRepository.findAllByActiveIsTrue();
+        return userRepository.findAllByIsActiveIsTrue();
     }
 
     @Override
     public List<User> getAllInactiveUsers() {
-        return userRepository.findAllByActiveIsFalse();
+        return userRepository.findAllByIsActiveIsFalse();
     }
 
     @Override
@@ -51,12 +51,12 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     public List<User> getAllActiveUsersByRole(String roleName) {
-        return userRepository.findAllByRoles_RoleNameAndActiveIsTrue(roleName);
+        return userRepository.findAllByRoles_RoleNameAndIsActiveTrue(roleName);
     }
 
     @Override
     public List<User> getAllInactiveUsersByRole(String roleName) {
-        return userRepository.findAllByRoles_RoleNameAndActiveIsFalse(roleName);
+        return userRepository.findAllByRoles_RoleNameAndIsActiveIsFalse(roleName);
     }
 
     @Override
@@ -66,17 +66,17 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     public List<Role> getAllActiveRoles() {
-        return roleRepository.findAllByActiveIsTrue();
+        return roleRepository.findAllByIsActiveIsTrue();
     }
 
     @Override
     public List<Role> getAllInactiveRoles() {
-        return roleRepository.findAllByActiveIsFalse();
+        return roleRepository.findAllByIsActiveIsFalse();
     }
 
     @Override
     public List<Role> getAllRolesByUser(Long userId) {
-        return roleRepository.findAllByUsers_UserId(userId);
+        return roleRepository.findAllByUsers_Id(userId);
     }
 
     @Override

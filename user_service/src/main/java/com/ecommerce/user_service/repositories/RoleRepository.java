@@ -28,11 +28,11 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     void delete(@NonNull Role entity);
 
 
-    List<Role> findAllByActiveIsTrue();
+    List<Role> findAllByIsActiveIsTrue();
 
-    List<Role> findAllByActiveIsFalse();
+    List<Role> findAllByIsActiveIsFalse();
 
-    List<Role> findAllByUsers_UserId(Long userId);
+    List<Role> findAllByUsers_Id(Long userId);
 
     List<Role> findAllByUsers_Email(String email);
 }
