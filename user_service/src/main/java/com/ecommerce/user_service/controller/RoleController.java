@@ -19,7 +19,9 @@ public class RoleController {
     }
 
     @PostMapping//({"/add", "/add/"})//({"/role/", "/role"})
-    public ResponseEntity<RoleResDto> addRole(@RequestBody RoleReqDto roleReqDto) throws InvalidRoleDetailsException {
+    public ResponseEntity<RoleResDto> addRole(@RequestBody(required = false) RoleReqDto roleReqDto) throws InvalidRoleDetailsException {
+        if(roleReqDto == null || roleReqDto.equals("")) throw new InvalidRoleDetailsException("Role details are missing.");
+
          Role role = roleService.createRole(Role.fromDto(roleReqDto));
          return ResponseEntity.ok(role.toDto());
     }

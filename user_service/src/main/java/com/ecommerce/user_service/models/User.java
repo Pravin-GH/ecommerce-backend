@@ -1,18 +1,22 @@
 package com.ecommerce.user_service.models;
 
-import com.ecommerce.user_service.dtos.RoleReqDto;
-import com.ecommerce.user_service.dtos.SignUpUserDto;
-import com.ecommerce.user_service.dtos.UserReqDto;
-import com.ecommerce.user_service.dtos.UserResDto;
+import com.ecommerce.user_service.dtos.*;
+import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 @Setter
 @Getter
 @Entity(name = "users")
+@JsonIdentityInfo(generator = ObjectIdGenerators.PropertyGenerator.class, property = "id")
 public class User extends BaseModel {
     @Column(nullable = false)
     private String title;
@@ -45,12 +49,14 @@ public class User extends BaseModel {
     private UserType userType;
 
 
-    @ManyToMany(fetch = FetchType.EAGER, targetEntity = Role.class, cascade = CascadeType.PERSIST)
+    @ManyToMany(fetch = FetchType.LAZY, targetEntity = Role.class, cascade = CascadeType.PERSIST)
     @JoinTable(
             name = "mtm_users_roles",
             joinColumns = @JoinColumn(name = "user_id", nullable = false),
             inverseJoinColumns = @JoinColumn(name = "role_id")
     )
+    @JsonIgnoreProperties("users")
+//    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private List<Role> roles;
 
     public String validateCreateUser() {
@@ -117,8 +123,10 @@ public class User extends BaseModel {
 
     public static User fromDto(SignUpUserDto signUpUserDto) {
         User user = new User();
+        user.title = signUpUserDto.getTitle();
         user.firstName = signUpUserDto.getFirstName();
         user.lastName = signUpUserDto.getLastName();
+        user.Phone = signUpUserDto.getPhone();
         user.email = signUpUserDto.getEmail();
         user.password = signUpUserDto.getPassword();
 //        user.roles = userReqDto.getRoles().stream().map(Role::fromDto).toList();
@@ -126,17 +134,53 @@ public class User extends BaseModel {
         role.setRoleName(signUpUserDto.getRoleName());
         user.roles = List.of(role);
 
+        user.Address = signUpUserDto.getAddress();
+        user.City = signUpUserDto.getCity();
+        user.State = signUpUserDto.getState();
+        user.ZipCode = signUpUserDto.getZipCode();
+        user.profession = signUpUserDto.getProfession();
+
         return user;
     }
 
 
     public UserResDto toDto() {
         UserResDto userResDto = new UserResDto();
+        userResDto.setId(this.id);
+        userResDto.setTitle(this.title);
         userResDto.setFirstName(this.firstName);
         userResDto.setLastName(this.lastName);
+        userResDto.setPhone(this.Phone);
         userResDto.setEmail(this.email);
         userResDto.setPassword(this.password);
-        userResDto.setRoles(this.roles.stream().map(Role::toDto).toList());
+
+//STACK OVERFLOW
+//        userResDto.setRoles(this.roles.stream().map(Role::toDto).toList());
+        // Safely convert roles to DTOs
+        if (this.roles != null) {
+            List<RoleResDto> roleDtos = new ArrayList<>();
+            for (Role role : this.roles) {
+                RoleResDto roleDto = role.toDto();
+
+//                RoleResDto roleDto = new RoleResDto();
+//                roleDto.setId(role.getId());
+//                roleDto.setRoleName(role.getRoleName());
+//                roleDto.setRoleDescription(role.getRoleDescription());
+//                roleDto.setIsActive(role.getIsActive());
+                roleDtos.add(roleDto);
+            }
+            userResDto.setRoles(roleDtos);
+        } else {
+            userResDto.setRoles(Collections.emptyList());
+        }
+
+
+        userResDto.setAddress(this.Address);
+        userResDto.setCity(this.City);
+        userResDto.setState(this.State);
+        userResDto.setZipCode(this.ZipCode);
+        userResDto.setProfession(this.profession);
+
         return userResDto;
     }
 }

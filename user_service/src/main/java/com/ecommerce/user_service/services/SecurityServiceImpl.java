@@ -7,9 +7,11 @@ import com.ecommerce.user_service.models.User;
 import com.ecommerce.user_service.models.UserSession;
 import com.ecommerce.user_service.repositories.SecurityRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
+@Transactional
 @Service
 public class SecurityServiceImpl implements SecurityService {
 

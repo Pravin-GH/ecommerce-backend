@@ -22,8 +22,9 @@ public interface AdminService {
     List<Role> getAllRoles();
     List<Role> getAllActiveRoles();
     List<Role> getAllInactiveRoles();
-    List<Role> getAllRolesByUser(Long userId);
-    List<Role> getAllRolesByUser(String email);
+    List<Role> getAllRolesByUserId(Long userId);
+    List<Role> getAllRolesByUserEmail(String email);
+    Role getRoleByRoleId(Long roleId) throws InvalidRoleDetailsException;
 
     List<User> activateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException;
     List<User> deactivateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException;
@@ -63,4 +64,5 @@ public interface AdminService {
     Role replaceRole(Role role) throws InvalidRoleDetailsException;
     Role activateRole(Role role) throws InvalidRoleDetailsException;
     Role deactivateRole(Role role) throws InvalidRoleDetailsException;
+
 }

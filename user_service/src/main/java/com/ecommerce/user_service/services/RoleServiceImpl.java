@@ -4,9 +4,11 @@ import com.ecommerce.user_service.exceptions.InvalidRoleDetailsException;
 import com.ecommerce.user_service.models.Role;
 import com.ecommerce.user_service.repositories.RoleRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
+@Transactional
 @Service
 public class RoleServiceImpl implements RoleService {
 

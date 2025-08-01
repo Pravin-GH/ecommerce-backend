@@ -9,11 +9,13 @@ import com.ecommerce.user_service.models.User;
 import com.ecommerce.user_service.repositories.RoleRepository;
 import com.ecommerce.user_service.repositories.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+@Transactional
 @Service
 public class AdminServiceImpl implements AdminService {
     UserRepository userRepository;
@@ -75,14 +77,20 @@ public class AdminServiceImpl implements AdminService {
     }
 
     @Override
-    public List<Role> getAllRolesByUser(Long userId) {
+    public List<Role> getAllRolesByUserId(Long userId) {
         return roleRepository.findAllByUsers_Id(userId);
     }
 
     @Override
-    public List<Role> getAllRolesByUser(String email) {
+    public List<Role> getAllRolesByUserEmail(String email) {
         return roleRepository.findAllByUsers_Email(email);
     }
+
+    @Override
+    public Role getRoleByRoleId(Long roleId) throws InvalidRoleDetailsException {
+        return roleRepository.findById(roleId).orElseThrow(() -> new InvalidRoleDetailsException("Role Id: " + roleId + " not found."));
+    }
+
 
     @Override
     public List<User> activateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
@@ -234,4 +242,5 @@ public class AdminServiceImpl implements AdminService {
     public Role deactivateRole(Role role) throws InvalidRoleDetailsException {
         return null;
     }
+
 }
