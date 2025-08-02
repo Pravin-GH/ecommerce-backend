@@ -41,19 +41,17 @@ public class UserResponseDto {
     public static UserResponseDto fromEntity(User user) {
         UserResponseDto dto = new UserResponseDto();
         dto.setId(user.getId());
-        dto.setTitle(user.getTitle());
-        dto.setFirstName(user.getFirstName());
-        dto.setLastName(user.getLastName());
-        dto.setPhone(user.getPhone());
-        dto.setEmail(user.getEmail());
+        dto.setTitle(user.getTitle() == null ? "" : user.getTitle());
+        dto.setFirstName(user.getFirstName() == null ? "" : user.getFirstName());
+        dto.setLastName(user.getLastName() == null ? "" : user.getLastName());
+        dto.setPhone(user.getPhone() == null ? "" : user.getPhone());
+        dto.setEmail(user.getEmail() == null ? "" : user.getEmail());
         dto.setIsActive(user.getIsActive());
-        
         if (user.getRoles() != null) {
             dto.setRoles(user.getRoles().stream()
                     .map(RoleDto::fromEntity)
                     .collect(Collectors.toList()));
         }
-        
         return dto;
     }
 }

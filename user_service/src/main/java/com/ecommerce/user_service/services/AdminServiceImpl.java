@@ -37,21 +37,15 @@ public class AdminServiceImpl implements AdminService {
     public List<User> getAllUsers() {
         List<User> users = userRepository.findAll();
         for (User user : users) {
-            List<Object[]> roleRows = userRepository.findRolesByUserIdNative(user.getId());
+            // Fetch roles for user by column name
+            List<jakarta.persistence.Tuple> roleRows = userRepository.findRolesByUserIdNative(user.getId());
             List<Role> roles = new ArrayList<>();
-            for (Object[] row : roleRows) {
+            for (jakarta.persistence.Tuple tuple : roleRows) {
                 Role role = new Role();
-                if (row.length > 1 && row[0] instanceof Number && row[1] instanceof Boolean) {
-                    role.setId(((Number)row[0]).longValue());
-                    role.setIsActive((Boolean)row[1]);
-                    role.setRoleName((String)row[4]);
-                    role.setRoleDescription((String)row[5]);
-                } else if (row.length > 1 && row[0] instanceof Boolean && row[1] instanceof Number) {
-                    role.setIsActive((Boolean)row[0]);
-                    role.setId(((Number)row[1]).longValue());
-                    role.setRoleName((String)row[4]);
-                    role.setRoleDescription((String)row[5]);
-                }
+                role.setId(tuple.get("id", Long.class));
+                role.setRoleName(tuple.get("roleName", String.class));
+                role.setRoleDescription(tuple.get("roleDescription", String.class));
+                role.setIsActive(tuple.get("isActive", Boolean.class));
                 roles.add(role);
             }
             user.setRoles(roles);
@@ -94,30 +88,18 @@ public class AdminServiceImpl implements AdminService {
         User user = userRepository.findByIdWithRolesNative(id);
         if (user == null) throw new UserNotFoundException("User not found for id: " + id);
         // Fetch roles for this user
-        List<Object[]> roleRows = userRepository.findRolesByUserIdNative(id);
+        List<jakarta.persistence.Tuple> roleRows = userRepository.findRolesByUserIdNative(id);
         List<Role> roles = new ArrayList<>();
-        for (Object[] row : roleRows) {
-            System.out.println("[DEBUG] Role row types: " + java.util.Arrays.toString(java.util.Arrays.stream(row).map(o -> o == null ? "null" : o.getClass().getName()).toArray()));
-            Role role = mapRoleFromRow(row);
+        for (jakarta.persistence.Tuple tuple : roleRows) {
+            Role role = new Role();
+            role.setId(tuple.get("id", Long.class));
+            role.setRoleName(tuple.get("roleName", String.class));
+            role.setRoleDescription(tuple.get("roleDescription", String.class));
+            role.setIsActive(tuple.get("isActive", Boolean.class));
             roles.add(role);
         }
-        System.out.println("[DEBUG] Roles for userId " + id + ": " + roles.size());
         user.setRoles(roles);
         return user;
-    }
-
-    // Helper method to map Object[] to Role (minimal, non-recursive, only basic fields)
-    private Role mapRoleFromRow(Object[] row) {
-        Role role = new Role();
-        // MySQL/MariaDB returns columns as: is_active, id, created_at, updated_at, role_name, role_description
-        role.setIsActive((Boolean)row[0]);
-        role.setId(((Number)row[1]).longValue());
-        // role.setCreatedAt(((Number)row[2]).longValue()); // if you want to use
-        // role.setUpdatedAt(((Number)row[3]).longValue()); // if you want to use
-        role.setRoleName((String)row[4]);
-        role.setRoleDescription((String)row[5]);
-        // Do NOT set users to avoid circular reference
-        return role;
     }
 
     @Override
@@ -125,28 +107,14 @@ public class AdminServiceImpl implements AdminService {
     public List<User> getAllUsersWithRoles() {
         List<User> users = userRepository.findAll();
         for (User user : users) {
-            List<Object[]> roleRows = userRepository.findRolesByUserIdNative(user.getId());
-            System.out.println("[DEBUG] Role rows for userId " + user.getId() + ": " + java.util.Arrays.toString(roleRows.toArray()));
+            List<jakarta.persistence.Tuple> roleRows = userRepository.findRolesByUserIdNative(user.getId());
             List<Role> roles = new ArrayList<>();
-            for (Object[] row : roleRows) {
-                System.out.println("[DEBUG] Role row for userId " + user.getId() + ": " + java.util.Arrays.toString(row));
+            for (jakarta.persistence.Tuple tuple : roleRows) {
                 Role role = new Role();
-                // Defensive: MySQL/MariaDB native query returns columns as Object[] in order: id, is_active, created_at, updated_at, role_name, role_description
-                // But your mapRoleFromRow expects: is_active, id, created_at, updated_at, role_name, role_description
-                // Let's try both ways for robustness:
-                if (row.length > 1 && row[0] instanceof Number && row[1] instanceof Boolean) {
-                    // id, is_active, ...
-                    role.setId(((Number)row[0]).longValue());
-                    role.setIsActive((Boolean)row[1]);
-                    role.setRoleName((String)row[4]);
-                    role.setRoleDescription((String)row[5]);
-                } else if (row.length > 1 && row[0] instanceof Boolean && row[1] instanceof Number) {
-                    // is_active, id, ...
-                    role.setIsActive((Boolean)row[0]);
-                    role.setId(((Number)row[1]).longValue());
-                    role.setRoleName((String)row[4]);
-                    role.setRoleDescription((String)row[5]);
-                }
+                role.setId(tuple.get("id", Long.class));
+                role.setRoleName(tuple.get("roleName", String.class));
+                role.setRoleDescription(tuple.get("roleDescription", String.class));
+                role.setIsActive(tuple.get("isActive", Boolean.class));
                 roles.add(role);
             }
             user.setRoles(roles);
@@ -159,23 +127,17 @@ public class AdminServiceImpl implements AdminService {
     public List<Role> getAllRoles() {
         List<Role> roles = roleRepository.findAll();
         for (Role role : roles) {
-            List<Object[]> userRows = roleRepository.findUsersByRoleIdNative(role.getId());
-            System.out.println("[DEBUG] User rows for roleId " + role.getId() + ": " + java.util.Arrays.toString(userRows.toArray()));
+            List<jakarta.persistence.Tuple> userRows = roleRepository.findUsersByRoleIdNative(role.getId());
             List<User> users = new ArrayList<>();
-            for (Object[] row : userRows) {
-                System.out.println("[DEBUG] User row for roleId " + role.getId() + ": " + java.util.Arrays.toString(row));
+            for (jakarta.persistence.Tuple tuple : userRows) {
                 User user = new User();
-                // Defensive: If row[3] is id, row[8] is email, row[9] is firstName, row[10] is lastName, row[15] is phone
-                try {
-                    user.setId(row[3] != null ? Long.valueOf(row[3].toString()) : null);
-                    user.setIsActive(row[0] != null ? (Boolean)row[0] : null);
-                    user.setEmail((String)row[8]);
-                    user.setFirstName((String)row[9]);
-                    user.setLastName((String)row[10]);
-                    user.setPhone(row.length > 15 ? (String)row[15] : null);
-                } catch (Exception e) {
-                    System.out.println("[DEBUG] Mapping error for user row: " + java.util.Arrays.toString(row) + " - " + e);
-                }
+                user.setId(tuple.get("id", Long.class));
+                user.setTitle(tuple.get("title", String.class));
+                user.setFirstName(tuple.get("firstName", String.class));
+                user.setLastName(tuple.get("lastName", String.class));
+                user.setEmail(tuple.get("email", String.class));
+                user.setPhone(tuple.get("phone", String.class));
+                user.setIsActive(tuple.get("isActive", Boolean.class));
                 users.add(user);
             }
             role.setUsers(users);
@@ -188,10 +150,10 @@ public class AdminServiceImpl implements AdminService {
     public List<Role> getAllRolesWithUsers() {
         List<Role> roles = roleRepository.findAll();
         for (Role role : roles) {
-            List<Object[]> userRows = roleRepository.findUsersByRoleIdNative(role.getId());
+            List<jakarta.persistence.Tuple> userRows = roleRepository.findUsersByRoleIdNative(role.getId());
             List<User> users = new ArrayList<>();
-            for (Object[] row : userRows) {
-                User user = mapUserFromRow(row);
+            for (jakarta.persistence.Tuple tuple : userRows) {
+                User user = mapUserFromRow(tuple);
                 users.add(user);
             }
             role.setUsers(users);
@@ -199,18 +161,18 @@ public class AdminServiceImpl implements AdminService {
         return roles;
     }
 
-    // Helper method to map Object[] to User (minimal, non-recursive, only basic fields)
-    private User mapUserFromRow(Object[] row) {
+    // Helper method to map Tuple to User (minimal, non-recursive, only basic fields)
+    private User mapUserFromRow(jakarta.persistence.Tuple tuple) {
         User user = new User();
         // MySQL/MariaDB returns columns as: is_active, id, created_at, updated_at, email, first_name, last_name, password
-        user.setIsActive((Boolean)row[0]);
-        user.setId(((Number)row[1]).longValue());
-        // user.setCreatedAt(((Number)row[2]).longValue()); // if you want to use
-        // user.setUpdatedAt(((Number)row[3]).longValue()); // if you want to use
-        user.setEmail((String)row[4]);
-        user.setFirstName((String)row[5]);
-        user.setLastName((String)row[6]);
-        user.setPassword((String)row[7]);
+        user.setIsActive(tuple.get("isActive", Boolean.class));
+        user.setId(tuple.get("id", Long.class));
+        // user.setCreatedAt(tuple.get("createdAt", Long.class)); // if you want to use
+        // user.setUpdatedAt(tuple.get("updatedAt", Long.class)); // if you want to use
+        user.setEmail(tuple.get("email", String.class));
+        user.setFirstName(tuple.get("firstName", String.class));
+        user.setLastName(tuple.get("lastName", String.class));
+        user.setPassword(tuple.get("password", String.class));
         // Do NOT set roles to avoid circular reference
         return user;
     }

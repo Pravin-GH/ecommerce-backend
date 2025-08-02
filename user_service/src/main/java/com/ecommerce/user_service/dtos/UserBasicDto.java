@@ -18,11 +18,11 @@ public class UserBasicDto {
     public static UserBasicDto fromEntity(User user) {
         UserBasicDto dto = new UserBasicDto();
         dto.setId(user.getId());
-        dto.setTitle(user.getTitle());
-        dto.setFirstName(user.getFirstName());
-        dto.setLastName(user.getLastName());
-        dto.setEmail(user.getEmail());
-        dto.setPhone(user.getPhone());
+        dto.setTitle(user.getTitle() == null ? "" : user.getTitle());
+        dto.setFirstName(user.getFirstName() == null ? "" : user.getFirstName());
+        dto.setLastName(user.getLastName() == null ? "" : user.getLastName());
+        dto.setEmail(user.getEmail() == null ? "" : user.getEmail());
+        dto.setPhone(user.getPhone() == null ? "" : user.getPhone());
         dto.setIsActive(user.getIsActive());
         return dto;
     }

@@ -1,6 +1,7 @@
 package com.ecommerce.user_service.repositories;
 
 import com.ecommerce.user_service.models.Role;
+import jakarta.persistence.Tuple;
 import lombok.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -44,6 +45,6 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
 
     List<Role> findAllByUsers_Email(String email);
 
-    @Query(value = "SELECT u.* FROM users u INNER JOIN mtm_users_roles ur ON u.id = ur.user_id WHERE ur.role_id = :roleId", nativeQuery = true)
-    List<Object[]> findUsersByRoleIdNative(@Param("roleId") Long roleId);
+    @Query(value = "SELECT u.id as id, u.title as title, u.first_name as firstName, u.last_name as lastName, u.email as email, u.phone as phone, u.is_active as isActive FROM users u INNER JOIN mtm_users_roles ur ON u.id = ur.user_id WHERE ur.role_id = :roleId", nativeQuery = true)
+    List<Tuple> findUsersByRoleIdNative(@Param("roleId") Long roleId);
 }

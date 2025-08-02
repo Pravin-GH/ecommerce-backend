@@ -21,8 +21,8 @@ public class RoleResDto {
     public static RoleResDto fromEntity(Role role, boolean includeUsers) {
         RoleResDto dto = new RoleResDto();
         dto.setId(role.getId());
-        dto.setRoleName(role.getRoleName());
-        dto.setRoleDescription(role.getRoleDescription());
+        dto.setRoleName(role.getRoleName() == null ? "" : role.getRoleName());
+        dto.setRoleDescription(role.getRoleDescription() == null ? "" : role.getRoleDescription());
         dto.setIsActive(role.getIsActive());
 
         // Always set users, even if empty, to avoid null in JSON

@@ -1,6 +1,7 @@
 package com.ecommerce.user_service.repositories;
 
 import com.ecommerce.user_service.models.User;
+import jakarta.persistence.Tuple;
 import lombok.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -68,6 +69,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = "UPDATE users SET password = :password WHERE id = :userId", nativeQuery = true)
     int updatePassword(@Param("userId") Long userId, @Param("password") String newPassword);
 
-    @Query(value = "SELECT r.* FROM roles r INNER JOIN mtm_users_roles ur ON r.id = ur.role_id WHERE ur.user_id = :userId", nativeQuery = true)
-    List<Object[]> findRolesByUserIdNative(@Param("userId") Long userId);
+    @Query(value = "SELECT r.id as id, r.role_name as roleName, r.role_description as roleDescription, r.is_active as isActive FROM roles r INNER JOIN mtm_users_roles ur ON r.id = ur.role_id WHERE ur.user_id = :userId", nativeQuery = true)
+    List<Tuple> findRolesByUserIdNative(@Param("userId") Long userId);
 }
