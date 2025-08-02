@@ -1,6 +1,7 @@
 package com.ecommerce.user_service.controller;
 
 import com.ecommerce.user_service.dtos.RoleResDto;
+import com.ecommerce.user_service.dtos.UserResponseDto;
 import com.ecommerce.user_service.dtos.UserResDto;
 import com.ecommerce.user_service.exceptions.InvalidRoleDetailsException;
 import com.ecommerce.user_service.exceptions.InvalidUserDetailsException;
@@ -8,7 +9,9 @@ import com.ecommerce.user_service.exceptions.UserNotFoundException;
 import com.ecommerce.user_service.models.Role;
 import com.ecommerce.user_service.models.User;
 import com.ecommerce.user_service.services.AdminService;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.util.List;
 
 import java.util.List;
 import java.util.Map;
@@ -23,110 +26,214 @@ public class AdminController {
         this.adminService = adminService;
     }
 
+    @GetMapping("/users/{id}")
+    public ResponseEntity<UserResponseDto> getUserById(@PathVariable Long id) throws UserNotFoundException {
+        User user = adminService.getUserById(id);
+        return ResponseEntity.ok(UserResponseDto.fromEntity(user));
+    }
+
     @GetMapping({"/users", "/users/"})
-    public List<UserResDto> getAllUsers() {
-        List<User> users = adminService.getAllUsers();
-        return toUserResDtoList(users);
+    public List<UserResponseDto> getAllUsers(@RequestParam(required = false, defaultValue = "false") boolean includeRoles) {
+        List<User> users = includeRoles ? adminService.getAllUsersWithRoles() : adminService.getAllUsers();
+        return users.stream().map(UserResponseDto::fromEntity).toList();
     }
 
     @GetMapping({"/users/active", "/users/active/"})
-    public List<UserResDto> getActiveUsers() {
+    public ResponseEntity<List<UserResponseDto>> getActiveUsers() {
         List<User> users = adminService.getAllActiveUsers();
-
-        return toUserResDtoList(users);
+        List<UserResponseDto> userDtos = users.stream()
+                .map(UserResponseDto::fromEntity)
+                .toList();
+        return ResponseEntity.ok(userDtos);
     }
 
     @GetMapping({"/users/inactive", "/users/inactive/"})
-    public List<UserResDto> getInactiveUsers() {
+    public ResponseEntity<List<UserResponseDto>> getInactiveUsers() {
         List<User> users = adminService.getAllInactiveUsers();
-        return toUserResDtoList(users);
+        List<UserResponseDto> userDtos = users.stream()
+                .map(UserResponseDto::fromEntity)
+                .toList();
+        return ResponseEntity.ok(userDtos);
     }
 
-    @GetMapping({"/users/{roleName}", "/roles/{roleName}/"})
-    public List<UserResDto> getUsersByRole(@PathVariable String roleName) {
+    @GetMapping({"/users/role/{roleName}", "/users/role/{roleName}/"})
+    public ResponseEntity<List<UserResponseDto>> getUsersByRole(@PathVariable String roleName) {
         List<User> users = adminService.getAllUsersByRole(roleName);
-        return toUserResDtoList(users);
+        List<UserResponseDto> userDtos = users.stream()
+                .map(UserResponseDto::fromEntity)
+                .toList();
+        return ResponseEntity.ok(userDtos);
     }
 
-    @GetMapping({"/users/active/{roleName}", "/users/active/{roleName}/"})
-    public List<UserResDto> getActiveUsersByRole(@PathVariable String roleName) {
+    @GetMapping({"/users/active/role/{roleName}", "/users/active/role/{roleName}/"})
+    public ResponseEntity<List<UserResponseDto>> getActiveUsersByRole(@PathVariable String roleName) {
         List<User> users = adminService.getAllActiveUsersByRole(roleName);
-
-        return toUserResDtoList(users);
+        List<UserResponseDto> userDtos = users.stream()
+                .map(UserResponseDto::fromEntity)
+                .toList();
+        return ResponseEntity.ok(userDtos);
     }
 
-    @GetMapping({"/users/inactive/{roleName}", "/users/inactive/{roleName}/"})
-    public List<UserResDto> getInactiveUsersByRole(@PathVariable String roleName) {
+    @GetMapping({"/users/inactive/role/{roleName}", "/users/inactive/role/{roleName}/"})
+    public ResponseEntity<List<UserResponseDto>> getInactiveUsersByRole(@PathVariable String roleName) {
         List<User> users = adminService.getAllInactiveUsersByRole(roleName);
-        return toUserResDtoList(users);
-    }
-
-    private List<UserResDto> toUserResDtoList(List<User> users) {
-        return toUserResDtoList(users);
+        List<UserResponseDto> userDtos = users.stream()
+                .map(UserResponseDto::fromEntity)
+                .toList();
+        return ResponseEntity.ok(userDtos);
     }
 
     @GetMapping({"/roles", "/roles/"})
-    public List<RoleResDto> getAllRoles() {
-        List<Role> roles = adminService.getAllRoles();
-
-        return toRoleResDtoList(roles);
+    public List<RoleResDto> getAllRoles(@RequestParam(required = false, defaultValue = "false") boolean includeUsers) {
+        List<Role> roles = includeUsers ? adminService.getAllRolesWithUsers() : adminService.getAllRoles();
+        return roles.stream().map(role -> RoleResDto.fromEntity(role, includeUsers)).toList();
     }
 
-    private List<RoleResDto> toRoleResDtoList(List<Role> roles) {
-        return roles.stream().map(Role::toDto).toList();
+    private List<RoleResDto> toRoleResDtoList(List<Role> roles, boolean includeUsers) {
+        return roles.stream()
+                .map(role -> RoleResDto.fromEntity(role, includeUsers))
+                .toList();
     }
 
     @GetMapping({"/roles/active", "/roles/active/"})
-    public List<RoleResDto> getActiveRoles() {
-        List<Role> roles = adminService.getAllActiveRoles();
-        return toRoleResDtoList(roles);
+    public ResponseEntity<List<RoleResDto>> getActiveRoles(
+            @RequestParam(required = false, defaultValue = "false") boolean includeUsers) {
+        try {
+            List<Role> roles = includeUsers ? 
+                adminService.getAllActiveRoles().stream()
+                    .map(role -> {
+                        try {
+                            return adminService.getRoleByRoleIdWithUsers(role.getId());
+                        } catch (InvalidRoleDetailsException e) {
+                            throw new RuntimeException("Error fetching role with users: " + e.getMessage(), e);
+                        }
+                    })
+                    .toList() :
+                adminService.getAllActiveRoles();
+            List<RoleResDto> roleDtos = roles.stream()
+                    .map(role -> RoleResDto.fromEntity(role, includeUsers))
+                    .toList();
+            return ResponseEntity.ok(roleDtos);
+        } catch (Exception e) {
+            throw new RuntimeException("Error processing active roles: " + e.getMessage(), e);
+        }
     }
 
     @GetMapping({"/roles/inactive", "/roles/inactive/"})
-    public List<RoleResDto> getInactiveRoles() {
-        List<Role> roles = adminService.getAllInactiveRoles();
-        return toRoleResDtoList(roles);
+    public ResponseEntity<List<RoleResDto>> getInactiveRoles(
+            @RequestParam(required = false, defaultValue = "false") boolean includeUsers) {
+        try {
+            List<Role> roles = includeUsers ? 
+                adminService.getAllInactiveRoles().stream()
+                    .map(role -> {
+                        try {
+                            return adminService.getRoleByRoleIdWithUsers(role.getId());
+                        } catch (InvalidRoleDetailsException e) {
+                            throw new RuntimeException("Error fetching role with users: " + e.getMessage(), e);
+                        }
+                    })
+                    .toList() :
+                adminService.getAllInactiveRoles();
+            List<RoleResDto> roleDtos = roles.stream()
+                    .map(role -> RoleResDto.fromEntity(role, includeUsers))
+                    .toList();
+            return ResponseEntity.ok(roleDtos);
+        } catch (Exception e) {
+            throw new RuntimeException("Error processing inactive roles: " + e.getMessage(), e);
+        }
     }
 
     @GetMapping({"/roles/{roleId}", "/roles/{roleId}/"})
-    public RoleResDto getRolesByRoleId(@PathVariable Long roleId) throws InvalidRoleDetailsException {
-        return adminService.getRoleByRoleId(roleId).toDto();
+    public ResponseEntity<RoleResDto> getRoleById(@PathVariable Long roleId, @RequestParam(required = false, defaultValue = "true") boolean includeUsers) throws InvalidRoleDetailsException {
+        Role role = adminService.getRoleByRoleIdWithUsers(roleId);
+        // Always include users for this endpoint (per user request)
+        return ResponseEntity.ok(RoleResDto.fromEntity(role, true));
     }
 
-    @GetMapping({"/roles/userid/{userId}", "/roles/userid/{userId}/"})
-    public List<RoleResDto> getRolesByUserId(@PathVariable Long userId) {
-        List<Role> roles = adminService.getAllRolesByUserId(userId);
-        return toRoleResDtoList(roles);
+    @GetMapping({"/roles/user/{userId}", "/roles/user/{userId}/"})
+    public ResponseEntity<List<RoleResDto>> getRolesByUserId(
+            @PathVariable Long userId,
+            @RequestParam(required = false, defaultValue = "false") boolean includeUsers) {
+        try {
+            List<Role> roles = includeUsers ?
+                adminService.getAllRolesByUserId(userId).stream()
+                    .map(role -> {
+                        try {
+                            return adminService.getRoleByRoleIdWithUsers(role.getId());
+                        } catch (InvalidRoleDetailsException e) {
+                            throw new RuntimeException("Error fetching role with users: " + e.getMessage(), e);
+                        }
+                    })
+                    .toList() :
+                adminService.getAllRolesByUserId(userId);
+            List<RoleResDto> roleDtos = roles.stream()
+                    .map(role -> RoleResDto.fromEntity(role, includeUsers))
+                    .toList();
+            return ResponseEntity.ok(roleDtos);
+        } catch (Exception e) {
+            throw new RuntimeException("Error processing roles by user ID: " + e.getMessage(), e);
+        }
     }
 
     @GetMapping({"/roles/email/{email}", "/roles/email/{email}/"})
-    public List<RoleResDto> getRolesByUserEmail(@PathVariable String email) {
-        List<Role> roles = adminService.getAllRolesByUserEmail(email);
-        return toRoleResDtoList(roles);
+    public ResponseEntity<List<RoleResDto>> getRolesByUserEmail(
+            @PathVariable String email,
+            @RequestParam(required = false, defaultValue = "false") boolean includeUsers) {
+        try {
+            List<Role> roles = includeUsers ?
+                adminService.getAllRolesByUserEmail(email).stream()
+                    .map(role -> {
+                        try {
+                            return adminService.getRoleByRoleIdWithUsers(role.getId());
+                        } catch (InvalidRoleDetailsException e) {
+                            throw new RuntimeException("Error fetching role with users: " + e.getMessage(), e);
+                        }
+                    })
+                    .toList() :
+                adminService.getAllRolesByUserEmail(email);
+            List<RoleResDto> roleDtos = roles.stream()
+                    .map(role -> RoleResDto.fromEntity(role, includeUsers))
+                    .toList();
+            return ResponseEntity.ok(roleDtos);
+        } catch (Exception e) {
+            throw new RuntimeException("Error processing roles by email: " + e.getMessage(), e);
+        }
     }
 
     @PatchMapping({"/users/activate", "/users/activate/"})
-    public List<UserResDto> activateUsers(@RequestBody Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
+    public ResponseEntity<List<UserResponseDto>> activateUsers(@RequestBody Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
         List<User> activatedUsers = adminService.activateUsers(userRolesMap);
-        return toUserResDtoList(activatedUsers);
+        List<UserResponseDto> userDtos = activatedUsers.stream()
+                .map(UserResponseDto::fromEntity)
+                .toList();
+        return ResponseEntity.ok(userDtos);
     }
 
     @PatchMapping({"/users/deactivate", "/users/deactivate/"})
-    public List<UserResDto> deactivateUsers(@RequestBody Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
+    public ResponseEntity<List<UserResponseDto>> deactivateUsers(@RequestBody Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException {
         List<User> deactivatedUsers = adminService.deactivateUsers(userRolesMap);
-        return toUserResDtoList(deactivatedUsers);
+        List<UserResponseDto> userDtos = deactivatedUsers.stream()
+                .map(UserResponseDto::fromEntity)
+                .toList();
+        return ResponseEntity.ok(userDtos);
     }
 
     @PatchMapping({"/users", "/users/"})
-    public List<UserResDto> updateUsers(@RequestBody Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+    public ResponseEntity<List<UserResponseDto>> updateUsers(@RequestBody Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
         List<User> updatedUsers = adminService.updateUsers(usersRolesMap);
-        return toUserResDtoList(updatedUsers);
+        List<UserResponseDto> userDtos = updatedUsers.stream()
+                .map(UserResponseDto::fromEntity)
+                .toList();
+        return ResponseEntity.ok(userDtos);
     }
 
     @PutMapping({"/users", "/users/"})
-    public List<UserResDto> replaceUsers(@RequestBody Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
+    public ResponseEntity<List<UserResponseDto>> replaceUsers(@RequestBody Map<Long, User> usersRolesMap) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
         List<User> replacedUsers = adminService.replaceUsers(usersRolesMap);
-        return toUserResDtoList(replacedUsers);
+        List<UserResponseDto> userDtos = replacedUsers.stream()
+                .map(UserResponseDto::fromEntity)
+                .toList();
+        return ResponseEntity.ok(userDtos);
     }
 
 }

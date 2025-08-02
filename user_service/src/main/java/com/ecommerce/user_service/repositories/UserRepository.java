@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -33,9 +34,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findAllByRoles_RoleNameAndIsActiveIsFalse(String roleName);
     Page<User> findAllByRoles_RoleNameAndIsActiveIsFalse(String roleName, Pageable pageable);
 
-
-
-
     Optional<User> findById(Long id);
     Optional<User> findByIdAndEmail(Long id, String email);
     Optional<User> findByEmailAndIsActiveIsTrue(String email);
@@ -48,14 +46,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRoles_RoleName(String roleName);
     Page<User> findByRoles_RoleName(String roleName, Pageable pageable);
 
+    @Query(value = "SELECT u.* FROM users u LEFT JOIN user_roles ur ON u.id = ur.user_id LEFT JOIN roles r ON r.id = ur.role_id WHERE u.id = :userId", nativeQuery = true)
+    User findByIdWithRolesNative(@Param("userId") Long userId);
 
-//    List<User> findByRoleUsers_RoleName(String roleName);
-
-    @Query("SELECT u FROM users u JOIN u.roles r WHERE r.roleName = :roleName")
+    @Query("SELECT DISTINCT u FROM User u JOIN FETCH u.roles r WHERE r.roleName = :roleName")
     List<User> findUsersByRoleName(@Param("roleName") String roleName);
 
-    @Query("SELECT u FROM users u JOIN u.roles r WHERE r.roleName = :roleName")
-    Page<User> findUsersByRoleName(String roleName, Pageable pageable);
+    @Query("SELECT DISTINCT u FROM User u JOIN u.roles r WHERE r.roleName = :roleName")
+    Page<User> findUsersByRoleName(@Param("roleName") String roleName, Pageable pageable);
 
     @Override @NonNull
     <S extends User> S save(@NonNull S user);
@@ -65,26 +63,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByFirstNameContaining(String name);
     Page<User> findByFirstNameContaining(String name, Pageable pageable);
 
-//    @Query(value = "SELECT * FROM users WHERE LOWER(first_name) LIKE LOWER(concat('%', :name, '%'))", nativeQuery = true)
-//    @Query("SELECT u FROM users u WHERE LOWER(u.firstName) LIKE LOWER(concat('%', :name, '%'))")
-//    List<User> findUsersByFirstNameContaining(@Param("name") String name);
-//    @Query("SELECT u FROM users u WHERE LOWER(u.firstName) LIKE LOWER(concat('%', :name, '%'))")
-//    Page<User> findUsersByFirstNameContaining(@Param("name") String name, Pageable pageable);
+    @Modifying
+    @Transactional
+    @Query(value = "UPDATE users SET password = :password WHERE id = :userId", nativeQuery = true)
+    int updatePassword(@Param("userId") Long userId, @Param("password") String newPassword);
 
-    @Modifying @Query("UPDATE users u SET u.password = :password WHERE u.id = :userId")
-    /*int*/ boolean updatePassword(@Param("userId") Long userId, @Param("password") String newPassword);
-
-
-
-//    List<User> findByFirstNameContainingIgnoreCase(String namePart);
-//    List<User> findByLastNameContainingIgnoreCase(String namePart);
-//    List<User> findByEmailEndingWith(String domain);
-//    boolean existsByEmail(String email);
-//    List<User> findByCreatedAtAfter(Long timestamp);
-//    List<User> findByIsActiveTrue();
-//    @Query("SELECT COUNT(u) FROM users u JOIN u.roles r WHERE r.roleName = :roleName")
-//    long countByRoleName(@Param("roleName") String roleName);
-//    @Query("SELECT u FROM users u WHERE u.isActive = true")
-//    List<User> findAllActiveUsers();
-
+    @Query(value = "SELECT r.* FROM roles r INNER JOIN mtm_users_roles ur ON r.id = ur.role_id WHERE ur.user_id = :userId", nativeQuery = true)
+    List<Object[]> findRolesByUserIdNative(@Param("userId") Long userId);
 }

@@ -11,6 +11,7 @@ public interface RoleService {
     Role activateRole(Long id, Role role) throws InvalidRoleDetailsException;
 
     Role getRoleById(Long roleId) throws InvalidRoleDetailsException;
+    Role getRoleByIdWithUsers(Long roleId) throws InvalidRoleDetailsException;
     Role getRoleByRoleName(String roleName) throws InvalidRoleDetailsException;
     Role getRoleByIdAndRoleName(Long roleId, String roleName) throws InvalidRoleDetailsException;
 }

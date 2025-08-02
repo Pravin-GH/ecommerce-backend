@@ -1,9 +1,8 @@
 package com.ecommerce.user_service.models;
 
 import com.ecommerce.user_service.dtos.*;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,8 +14,8 @@ import java.util.List;
 
 @Setter
 @Getter
-@Entity(name = "users")
-@JsonIdentityInfo(generator = ObjectIdGenerators.PropertyGenerator.class, property = "id")
+@Entity
+@Table(name = "users")
 public class User extends BaseModel {
     @Column(nullable = false)
     private String title;
@@ -49,15 +48,14 @@ public class User extends BaseModel {
     private UserType userType;
 
 
-    @ManyToMany(fetch = FetchType.LAZY, targetEntity = Role.class, cascade = CascadeType.PERSIST)
+    @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REFRESH}, fetch = FetchType.LAZY)
     @JoinTable(
-            name = "mtm_users_roles",
-            joinColumns = @JoinColumn(name = "user_id", nullable = false),
+            name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id"),
             inverseJoinColumns = @JoinColumn(name = "role_id")
     )
-    @JsonIgnoreProperties("users")
-//    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
-    private List<Role> roles;
+    @JsonIgnoreProperties({"users", "hibernateLazyInitializer", "handler"}) // Prevent infinite recursion
+    private List<Role> roles = new ArrayList<>();
 
     public String validateCreateUser() {
         StringBuilder errors = new StringBuilder();

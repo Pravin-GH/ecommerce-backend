@@ -2,10 +2,8 @@ package com.ecommerce.user_service.models;
 
 import com.ecommerce.user_service.dtos.RoleReqDto;
 import com.ecommerce.user_service.dtos.RoleResDto;
-import com.fasterxml.jackson.annotation.JsonIdentityInfo;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.ObjectIdGenerators;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -16,8 +14,8 @@ import java.util.List;
 
 @Setter
 @Getter
-@Entity(name = "roles")
-@JsonIdentityInfo(generator = ObjectIdGenerators.PropertyGenerator.class, property = "id")
+@Entity
+@Table(name = "roles")
 public class Role extends BaseModel {
     @Column(unique = true, nullable = false)
     private String roleName;
@@ -30,11 +28,9 @@ public class Role extends BaseModel {
 //    private List<UserType> userStatus;
 
 
-//TODO: STACK OVERFLOW
-    @ManyToMany(mappedBy = "roles", fetch = FetchType.LAZY, cascade = {CascadeType.PERSIST, CascadeType.MERGE})
-    @JsonIgnore
-//    @JsonIgnoreProperties("roles")
-    private List<User> users;// = new ArrayList<>();
+    @ManyToMany(mappedBy = "roles", fetch = FetchType.LAZY)
+    @JsonIgnoreProperties({"roles", "password"}) // Prevent infinite recursion and hide sensitive data
+    private List<User> users = new ArrayList<>();
 
 
     public String validateCreateRole() {

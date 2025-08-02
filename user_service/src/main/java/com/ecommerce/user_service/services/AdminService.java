@@ -1,5 +1,6 @@
 package com.ecommerce.user_service.services;
 
+import com.ecommerce.user_service.dtos.UserResponseDto;
 import com.ecommerce.user_service.exceptions.InvalidRoleDetailsException;
 import com.ecommerce.user_service.exceptions.InvalidUserDetailsException;
 import com.ecommerce.user_service.exceptions.UserAlreadyExistsException;
@@ -18,13 +19,17 @@ public interface AdminService {
     List<User> getAllUsersByRole(String roleName);
     List<User> getAllActiveUsersByRole(String roleName);
     List<User> getAllInactiveUsersByRole(String roleName);
+    List<User> getAllUsersWithRoles();
+    User getUserById(Long id) throws UserNotFoundException;
 
     List<Role> getAllRoles();
+    List<Role> getAllRolesWithUsers();
     List<Role> getAllActiveRoles();
     List<Role> getAllInactiveRoles();
     List<Role> getAllRolesByUserId(Long userId);
     List<Role> getAllRolesByUserEmail(String email);
     Role getRoleByRoleId(Long roleId) throws InvalidRoleDetailsException;
+    Role getRoleByRoleIdWithUsers(Long roleId) throws InvalidRoleDetailsException;
 
     List<User> activateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException;
     List<User> deactivateUsers(Map<Long, User> userRolesMap) throws UserNotFoundException, InvalidUserDetailsException;
