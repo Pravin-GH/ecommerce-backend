@@ -23,7 +23,7 @@ public class Role extends BaseModel {
 //    private String roleType;
     private Boolean isActive = true;
 
-//    For future: to add user status per role type
+//    For future: to add user itemStatus per role type
 //    @OneToMany(mappedBy = "roles", fetch = FetchType.EAGER, targetEntity = UserType.class, cascade = CascadeType.PERSIST)
 //    private List<UserType> userStatus;
 
