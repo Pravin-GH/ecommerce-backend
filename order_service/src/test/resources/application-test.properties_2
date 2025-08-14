@@ -1,0 +1,30 @@
+## Server Configuration
+#server.port=8082
+#
+## Test Database Configuration
+#spring.datasource.url=jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+#spring.datasource.driver-class-name=org.h2.Driver
+#spring.datasource.username=sa
+#spring.datasource.password=password
+#
+## Enable H2 Console
+#spring.h2.console.enabled=true
+#spring.h2.console.path=/h2-console
+#spring.h2.console.settings.web-allow-others=true
+
+# JPA/Hibernate
+#spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+
+spring.datasource.url=jdbc:mysql://localhost:3306/order_service
+spring.datasource.username=order_service_user
+#spring.datasource.password=secret
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+spring.flyway.baseline-on-migrate=true
+
+
+# Test Configuration
+spring.test.database.replace=any
+spring.test.transaction.rollback.enabled=false
