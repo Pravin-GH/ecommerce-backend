@@ -8,6 +8,7 @@ import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 
 @Setter @Getter
@@ -19,6 +20,9 @@ public class OrderSummary extends BaseModel {
 
 @Column(nullable = false, unique = true, length = 50)
     private String orderNumber;
+
+@Column
+    private String promoCode;
     
 @PositiveOrZero @Column(nullable = false)
     private Long totalItems;
@@ -41,14 +45,81 @@ public class OrderSummary extends BaseModel {
 @NotNull @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
     private OrderStatus orderStatus;
 
+@Column
+    private LocalDateTime orderStatusUpdatedAt;
+
+//  ************* Delivery Details
+    @Column
+    private LocalDateTime deliveredAt;
+    
+    @Column(length = 100)
+    private String recipientName;
+    
+    @Column(length = 50)
+    private String recipientRelationship;
+    
+    @Column(columnDefinition = "TEXT")
+    private String deliveryNotes;
+    
+    @Column
+    private String deliveryProof;
+    
+    @Column(length = 100)
+    private String deliveryPersonName;
+    
+    @Column(length = 20)
+    private String deliveryPersonContact;
+    
+    @Column
+    private Integer deliveryAttempts = 0;
+    
+    @Column
+    private Boolean isDelivered = false;
+    
+    @Column
+    private Integer deliveryFailedAttempts = 0;
+    
+    @Column(length = 255)
+    private String deliveryFailureReason;
+
 @OneToMany(mappedBy = "orderSummary", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<OrderItem> orderItems;
+
+@Column
+    private Long parentOrderId;
+@Column
+    private String parentOrderNumber;
+@Column
+    private String notes;
+
+// ******* User Details
 
 @NotNull @Column(nullable = false, length = 36)
     private String userId;
 
 @Column(length = 100)
     private String userName;
+
+@Column(length = 100)
+    private String phone;
+
+@Column(length = 100)
+    private String email;
+
+// ******* Delivery Details
+
+@Column(length = 100)
+    private String carrierName;
+@Column
+    private String serviceType;
+@Column
+    private LocalDateTime estimatedDeliveryDate;
+@Column
+    private String trackingUrl;
+@Column
+    private String shippingNotes;
+@Column
+    private LocalDateTime shippedAt;
 
 @Column(length = 50)
     private String deliveryMethod;
@@ -63,11 +134,17 @@ public class OrderSummary extends BaseModel {
 @Column
     private LocalDateTime deliveryDate;
 
+// ******* Payment Details
+
+@Column
+    private Long paymentId;
+
 @Enumerated(EnumType.STRING) @Column(length = 20)
     private PaymentStatus paymentStatus;
 
 @Column
-    private LocalDateTime paymentDate;
+    private LocalDateTime paymentStatusDate;
+
 @Column
     private String paymentTransactionId;
 
@@ -85,6 +162,17 @@ public class OrderSummary extends BaseModel {
 @JoinColumn(referencedColumnName = "id")
     private OrderAddress billingAddress;
 
+// ******* Refund Details
+
+@Column
+    private Long refundId;
+@Column
+    private Long refundTransactionId;
+@Column
+    private LocalDateTime refundDate;
+@Column
+    private BigDecimal refundAmount;
+
 /*
     @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     @JoinColumn(name = "delivery_address_id", referencedColumnName = "id")
@@ -95,6 +183,10 @@ public class OrderSummary extends BaseModel {
     private OrderAddress billingAddress;
 */
 
+    public void setOrderStatus(OrderStatus orderStatus) {
+        this.orderStatus = orderStatus;
+        this.orderStatusUpdatedAt = LocalDateTime.now();
+    }
 
     // Helper methods
     public boolean isPaid() {

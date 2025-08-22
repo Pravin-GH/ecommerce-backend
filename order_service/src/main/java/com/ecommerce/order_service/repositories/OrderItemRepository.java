@@ -18,13 +18,14 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
      * @param statuses List of order statuses to consider as purchased (e.g., DELIVERED)
      * @return The count of purchased items
      */
-    @Query("""
-        SELECT COUNT(oi) 
-        FROM OrderItem oi 
-        WHERE oi.orderSummary.userId = :userId 
-        AND oi.productId = :productId 
-        AND oi.orderSummary.orderStatus IN :statuses
-    """)
+    @Query(value = """
+        SELECT COUNT(*) 
+        FROM order_items oi 
+        JOIN order_summary os ON oi.order_id = os.id 
+        WHERE os.user_id = :userId 
+        AND oi.product_id = :productId 
+        AND os.order_status IN :statuses
+    """, nativeQuery = true)
     int countPurchasedProductByUser(
         @Param("userId") String userId, 
         @Param("productId") String productId,
@@ -38,24 +39,26 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
      * @param statuses List of order statuses to consider as purchased (e.g., DELIVERED)
      * @return Map of product ID to purchase count
      */
-    @Query("""
-        SELECT oi.productId, COUNT(oi) as purchaseCount 
-        FROM OrderItem oi 
-        WHERE oi.orderSummary.userId = :userId 
-        AND oi.productId IN :productIds 
-        AND oi.orderSummary.orderStatus IN :statuses
-        GROUP BY oi.productId
-    """)
+    @Query(value = """
+        SELECT oi.product_id, COUNT(*) as purchaseCount 
+        FROM order_items oi 
+        JOIN order_summary os ON oi.order_id = os.id 
+        WHERE os.user_id = :userId 
+        AND oi.product_id IN (:productIds) 
+        AND os.order_status IN (:statuses)
+        GROUP BY oi.product_id
+    """, nativeQuery = true)
     List<Object[]> countPurchasedProductsByUser(
         @Param("userId") String userId, 
         @Param("productIds") List<String> productIds,
         @Param("statuses") List<OrderStatus> statuses
     );
     
-    /**
-     * Finds all order items for a specific order
-     * @param orderId The ID of the order
-     * @return List of order items for the specified order
-     */
     List<OrderItem> findByOrderSummaryId(Long orderId);
+    
+    @Query("SELECT oi FROM order_items oi WHERE oi.replacedItemId = :itemId ORDER BY oi.replacementSequence")
+    List<OrderItem> findReplacementsByItemId(@Param("itemId") Long itemId);
+    
+    @Query("SELECT oi FROM order_items oi WHERE oi.orderSummary.id = :orderId AND oi.isReplacement = true")
+    List<OrderItem> findReplacementItemsByOrderId(@Param("orderId") Long orderId);
 }

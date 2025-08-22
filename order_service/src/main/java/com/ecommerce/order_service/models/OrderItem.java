@@ -19,10 +19,6 @@ import java.util.Objects;
 @Table(name = "order_items")
 public class OrderItem extends BaseModel {
 
-@ManyToOne(fetch = FetchType.LAZY, optional = false)
-@JoinColumn(name = "order_id", nullable = false, updatable = false)
-    private OrderSummary orderSummary;
-
 @NotBlank @Column(nullable = false, updatable = false)
     private String productId;
 
@@ -35,12 +31,19 @@ public class OrderItem extends BaseModel {
 @Column
     private String productImageUrl;
 
+
 @Min(1) @Column(nullable = false)
     private Integer quantity;
 
 @NotNull @Column(nullable = false, precision = 12, scale = 2)
 @DecimalMin(value = "0.0", inclusive = false)
     private BigDecimal unitPrice;
+
+@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = "order_id", nullable = false, updatable = false)
+    private OrderSummary orderSummary;
+
+// ******* Amount Details
 
 @DecimalMin("0.00") @Column(precision = 12, scale = 2)
     private BigDecimal discountAmount = BigDecimal.ZERO;
@@ -51,14 +54,13 @@ public class OrderItem extends BaseModel {
 @DecimalMin("0.01") @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal totalPrice;
 
+// ******* Product Specifications
+
 @DecimalMin("0.00") @Column
     private BigDecimal weight;
 
 @Column(length = 10)
     private String weightUnit;
-
-@Column(name = "is_returnable")
-    private boolean returnable = true;
 
 @Min(0) @Column
     private Integer returnWindowDays = 14;
@@ -66,15 +68,42 @@ public class OrderItem extends BaseModel {
 @Enumerated(EnumType.STRING) @Column(length = 20)
     private OrderItemStatus itemStatus = OrderItemStatus.ORDERED;
 
-@Column(length = 500)
-    private String cancellationReason;
+// ******* Replacement Details
+
+@Column(nullable = false)
+    private boolean isReplacement = false;
+
+@Column
+    private Long replacedItemId;  // Reference to the original item that was replaced
+
+@Column(nullable = false)
+    private Integer replacementSequence = 0;  // Tracks how many times this item has been replaced
+
+@Column
+    private String replacementReason;
+
+// ******* Return & Cancellation Details
+
+@Column
+    private boolean returnable = true;
 
 @Column(length = 500)
     private String returnReason;
 
+@Column(length = 500)
+    private String cancellationReason;
 
 @DecimalMin("0.00") @Column(precision = 12, scale = 2)
     private BigDecimal refundAmount = BigDecimal.ZERO;
+
+@Column
+    private String notes;
+
+
+
+
+
+
 
     public BigDecimal calculateTotalPrice() {
         if (unitPrice == null || quantity == null) {

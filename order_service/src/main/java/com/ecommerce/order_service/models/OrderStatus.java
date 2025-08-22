@@ -7,12 +7,15 @@ public enum OrderStatus {
     CREATED, //created but not yet confirmed
     CONFIRMED, //confirmed by the system
     PAID, //payment done but not yet shipped
+    PROCESSING,
     SHIPPED,
     DELIVERED,
     CANCELLED, //cancelled by the customer or system
     RETURNED, //returned by the customer and refund processed
     ON_HOLD,
-    FAILED, REFUNDED, PROCESSING;
+    FAILED,
+    REFUNDED,
+    REPLACEMENT_IN_PROGRESS, OUT_FOR_DELIVERY;
 
     public boolean isCompleted() {
         return this == DELIVERED || this == CANCELLED || this == RETURNED;

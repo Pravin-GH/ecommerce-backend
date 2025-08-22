@@ -1,7 +1,8 @@
 package com.ecommerce.order_service.services;
 
-import com.ecommerce.order_service.dtos.CreateOrderReqDto;
-import com.ecommerce.order_service.dtos.OrderResDto;
+import com.ecommerce.order_service.configs.ApplicationConfig;
+import com.ecommerce.order_service.dtos.*;
+import com.ecommerce.order_service.exceptions.InvalidDetailsException;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
 import com.ecommerce.order_service.exceptions.OrderNotFoundException;
 import com.ecommerce.order_service.mappers.OrderMapper;
@@ -13,12 +14,20 @@ import com.ecommerce.order_service.utils.OrderNumberGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import com.ecommerce.order_service.dtos.ShippingDetailsDto;
+import com.ecommerce.order_service.exceptions.InvalidOrderStateException;
+//import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
 
+import com.ecommerce.order_service.utils.OrderItemStatusValidator;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -30,43 +39,151 @@ public class OrderServiceImpl implements OrderService {
     private final OrderItemRepository orderItemRepository;
     private final OrderCalculator orderCalculator;
     private final OrderMapper orderMapper;
+    private RestTemplate restTemplate;
 
     @Override
     @Transactional
-    public OrderResDto createOrder(CreateOrderReqDto createOrderReqDto) throws InvalidOrderDetailsException {
-        // Validate request
-        if (createOrderReqDto == null || createOrderReqDto.getItems() == null || createOrderReqDto.getItems().isEmpty()) {
-            throw new InvalidOrderDetailsException("Order must contain at least one item");
+    public CreateOrderResDto createOrder(CreateOrderReqDto createOrderReqDto) throws InvalidOrderDetailsException {
+        log.info("Creating new order for user: {}", createOrderReqDto != null ? createOrderReqDto.getUserId() : "unknown");
+        
+        // 1. Validate request
+        validateCreateOrderRequest(createOrderReqDto);
+        
+        try {
+            // 2. Create order summary
+            OrderSummary order = new OrderSummary();
+            order.setOrderNumber(OrderNumberGenerator.generateOrderNumber());
+            order.setUserId(createOrderReqDto.getUserId());
+            order.setOrderStatus(OrderStatus.CREATED);
+            order.setPaymentStatus(PaymentStatus.PENDING);
+            order.setShipmentStatus(ShipmentStatus.PENDING);
+            order.setPaymentMethod(createOrderReqDto.getPaymentMethod());
+            order.setPromoCode(createOrderReqDto.getPromoCode());
+            order.setNotes(createOrderReqDto.getNotes());
+            
+            // 3. Set addresses with validation
+            setOrderAddresses(order, createOrderReqDto.getBillingAddress(), createOrderReqDto.getShippingAddress());
+            
+            // 4. Create and validate order items
+            List<OrderItem> orderItems = createAndValidateOrderItems(createOrderReqDto.getItems(), order);
+            
+            // 5. Calculate and set order totals
+            orderCalculator.calculateOrderTotals(order, orderItems);
+            
+            // 6. Set timestamps
+            LocalDateTime now = LocalDateTime.now();
+            order.setCreatedAt(now);
+            order.setUpdatedAt(now);
+            
+            // 7. Save order and items
+            OrderSummary savedOrder = orderSummaryRepository.save(order);
+            orderItemRepository.saveAll(orderItems);
+            
+            log.info("Successfully created order with id: {} and number: {}", 
+                    savedOrder.getId(), savedOrder.getOrderNumber());
+            
+            // 8. Prepare response
+            CreateOrderResDto response = new CreateOrderResDto();
+            response.setOrderResDto(orderMapper.mapToOrderResponse(savedOrder));
+            
+            // 9. Generate payment link if payment is required
+            if (order.getTotalAmountToPay().compareTo(BigDecimal.ZERO) > 0) {
+                generateAndSetPaymentLink(savedOrder, response);
+            }
+            
+            return response;
+            
+        } catch (Exception e) {
+            log.error("Error creating order: {}", e.getMessage(), e);
+            throw new InvalidOrderDetailsException("Failed to create order: " + e.getMessage(), e);
         }
-
-        // Create order summary
-        OrderSummary order = new OrderSummary();
-        order.setOrderNumber(OrderNumberGenerator.generateOrderNumber());
-        order.setUserId(createOrderReqDto.getUserId());
-        order.setOrderStatus(OrderStatus.CREATED);
-        order.setPaymentStatus(PaymentStatus.PENDING);
-        order.setShipmentStatus(ShipmentStatus.PENDING);
-        order.setShippingAddress(createOrderReqDto.getShippingAddress());
-        order.setBillingAddress(createOrderReqDto.getBillingAddress());
-        order.setCreatedAt(java.time.LocalDateTime.now());
-        order.setUpdatedAt(java.time.LocalDateTime.now());
-
-        // Create order items
-        List<OrderItem> orderItems = createOrderReqDto.getItems().stream()
-                .map(itemDto -> createOrderItem(itemDto, order))
-                .collect(java.util.stream.Collectors.toList());
-
-        // Calculate and set order totals
-        orderCalculator.calculateOrderTotals(order, orderItems);
-        
-        // Save order and items
-        OrderSummary savedOrder = orderSummaryRepository.save(order);
-        orderItemRepository.saveAll(orderItems);
-        
-        log.info("Created order with id: {}", savedOrder.getId());
-        return orderMapper.mapToOrderResponse(savedOrder);
     }
     
+    private void validateCreateOrderRequest(CreateOrderReqDto createOrderReqDto) {
+        if (createOrderReqDto == null) {
+            throw new InvalidOrderDetailsException("Order request cannot be null");
+        }
+        
+        if (createOrderReqDto.getItems() == null || createOrderReqDto.getItems().isEmpty()) {
+            throw new InvalidOrderDetailsException("Order must contain at least one item");
+        }
+        
+        if (createOrderReqDto.getUserId() == null || createOrderReqDto.getUserId().trim().isEmpty()) {
+            throw new InvalidOrderDetailsException("User ID is required");
+        }
+        
+        if (createOrderReqDto.getBillingAddress() == null) {
+            throw new InvalidOrderDetailsException("Billing address is required");
+        }
+        
+        if (createOrderReqDto.getShippingAddress() == null) {
+            throw new InvalidOrderDetailsException("Shipping address is required");
+        }
+        
+        if (createOrderReqDto.getPaymentMethod() == null) {
+            throw new InvalidOrderDetailsException("Payment method is required");
+        }
+    }
+    
+    private void setOrderAddresses(OrderSummary order, OrderAddress billingAddress, OrderAddress shippingAddress) {
+        // Set billing address directly from DTO
+        order.setBillingAddress(billingAddress);
+        
+        // Set shipping address - use billing address if they are the same
+        order.setShippingAddress(billingAddress.equals(shippingAddress) ? billingAddress : shippingAddress);
+    }
+    
+    private List<OrderItem> createAndValidateOrderItems(List<CreateOrderReqDto.OrderItemReqDto> itemDtos, OrderSummary order) {
+        return itemDtos.stream()
+            .peek(this::validateOrderItem)
+            .map(itemDto -> createOrderItem(itemDto, order))
+            .collect(Collectors.toList());
+    }
+    
+    private void validateOrderItem(CreateOrderReqDto.OrderItemReqDto itemDto) {
+        if (itemDto.getProductId() == null || itemDto.getProductId().trim().isEmpty()) {
+            throw new InvalidOrderDetailsException("Product ID is required for all items");
+        }
+        
+        if (itemDto.getQuantity() <= 0) {
+            throw new InvalidOrderDetailsException("Quantity must be greater than 0 for product: " + itemDto.getProductId());
+        }
+        
+        if (itemDto.getUnitPrice() == null || itemDto.getUnitPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InvalidOrderDetailsException("Unit price must be greater than 0 for product: " + itemDto.getProductId());
+        }
+        
+        // TODO: Add inventory validation here
+        // checkProductAvailability(itemDto.getProductId(), itemDto.getQuantity());
+    }
+    
+    private void generateAndSetPaymentLink(OrderSummary order, CreateOrderResDto createOrderResDto) {
+        try {
+            InitiatePaymentReqDto paymentRequest = new InitiatePaymentReqDto();
+            paymentRequest.setOrderId(order.getId());
+            paymentRequest.setPhone(order.getBillingAddress().getPhone());
+            
+            String paymentUrl = ApplicationConfig.PAYMENT_SERVICE_URL;
+            InitiatePaymentResDto paymentResponse = restTemplate.postForObject(
+                paymentUrl + "/initiate", 
+                paymentRequest,
+                InitiatePaymentResDto.class
+            );
+            
+            if (paymentResponse != null && paymentResponse.getPaymentLink() != null) {
+                createOrderResDto.setPaymentLink(paymentResponse.getPaymentLink());
+                log.info("Generated payment link for order: {}", order.getOrderNumber());
+            } else {
+                log.warn("Failed to generate payment link for order: {}", order.getOrderNumber());
+            }
+            
+        } catch (Exception e) {
+            log.error("Error generating payment link for order {}: {}", order.getOrderNumber(), e.getMessage(), e);
+            // Don't fail the order creation if payment link generation fails
+            // The customer can still pay later
+        }
+
+    }
 
     @Override
     @Transactional(readOnly = true)
@@ -82,7 +199,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public OrderResDto updateOrderStatus(Long orderId, OrderStatus newStatus) {
+    public OrderResDto updateOrderStatus(Long orderId, OrderStatus newStatus) throws InvalidOrderDetailsException {
         log.info("Updating status for order ID: {} to {}", orderId, newStatus);
         
         // 1. Fetch the order
@@ -109,9 +226,6 @@ public class OrderServiceImpl implements OrderService {
         return orderMapper.mapToOrderResponse(updatedOrder);
     }
     
-    /**
-     * Validates if the status transition is allowed
-     */
     private void validateStatusTransition(OrderStatus currentStatus, OrderStatus newStatus) {
         if (currentStatus == newStatus) {
             throw new IllegalStateException("Order is already in status: " + currentStatus);
@@ -133,10 +247,7 @@ public class OrderServiceImpl implements OrderService {
         }
     }
     
-    /**
-     * Updates the status of all items in an order
-     */
-    private void updateOrderItemsStatus(Long orderId, OrderStatus newStatus) {
+    private void updateOrderItemsStatus(Long orderId, OrderStatus newStatus) throws InvalidOrderDetailsException {
         List<OrderItem> items = orderItemRepository.findByOrderSummaryId(orderId);
         if (items == null || items.isEmpty()) {
             log.warn("No order items found for order ID: {}", orderId);
@@ -158,7 +269,7 @@ public class OrderServiceImpl implements OrderService {
         orderItemRepository.saveAll(items);
     }
     
-    private OrderItemStatus mapToItemStatus(OrderStatus orderStatus) {
+    private OrderItemStatus mapToItemStatus(OrderStatus orderStatus) throws InvalidOrderDetailsException {
         return switch (orderStatus) {
             case ON_HOLD -> OrderItemStatus.ON_HOLD;
             case SHIPPED -> OrderItemStatus.SHIPPED;
@@ -172,19 +283,32 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
-    public OrderResDto cancelOrder(Long orderId) {
+    public OrderResDto cancelOrder(Long orderId) throws InvalidOrderDetailsException {
         log.info("Processing cancellation for order ID: {}", orderId);
         
         // 1. Fetch the order with its items
         OrderSummary order = orderSummaryRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Order not found with ID: " + orderId));
         
-        // 2. Validate if order can be cancelled
+        // 2. Validate if order can be canceled
         validateOrderCanBeCancelled(order);
-        
+
+        RefundReqDto refundReqDto = new RefundReqDto();
+        refundReqDto.setPaymentId(order.getPaymentId());
+        refundReqDto.setAmount(order.getTotalOrderAmount());
+        refundReqDto.setOrderId(orderId);
+
+        RefundResDto refundResDto = restTemplate.postForObject (ApplicationConfig.PAYMENT_SERVICE_URL + "/refund", refundReqDto,
+                 RefundResDto.class);
         // 3. Update order status to CANCELLED
         order.setOrderStatus(OrderStatus.CANCELLED);
         order.setUpdatedAt(LocalDateTime.now());
+        assert refundResDto != null;
+        order.setRefundId(refundResDto.getRefundId());
+        order.setRefundTransactionId(refundResDto.getRefundTransactionId());
+        order.setRefundDate(refundResDto.getRefundDate());
+        order.setRefundAmount(refundResDto.getRefundAmount());
+
         
         // 4. Update all order items to CANCELLED status
         List<OrderItem> orderItems = orderItemRepository.findByOrderSummaryId(orderId);
@@ -201,11 +325,6 @@ public class OrderServiceImpl implements OrderService {
         return orderMapper.mapToOrderResponse(cancelledOrder);
     }
     
-    /**
-     * Validates if an order can be cancelled
-     * @param order The order to validate
-     * @throws IllegalStateException if the order cannot be cancelled
-     */
     private void validateOrderCanBeCancelled(OrderSummary order) {
         // Cannot cancel already cancelled orders
         if (order.getOrderStatus() == OrderStatus.CANCELLED) {
@@ -225,33 +344,385 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public OrderResDto processPayment(Long orderId) {
+    public OrderResDto processPayment(Long orderId) throws InvalidOrderDetailsException {
         return null;
     }
 
     @Override
-    public OrderResDto shipOrder(Long orderId) {
-        return null;
+    @Transactional
+//    @PreAuthorize("hasRole('DELIVERY_PARTNER') or hasRole('WAREHOUSE_STAFF') or hasRole('ADMIN')")
+    public OrderResDto shipOrder(Long orderId, ShippingDetailsDto shippingDetails) throws InvalidOrderDetailsException {
+        log.info("Processing shipment for order ID: {}", orderId);
+        
+        // 1. Validate input
+        if (shippingDetails == null) {
+            throw new IllegalArgumentException("Shipping details are required");
+        }
+        
+        // 2. Fetch the order with its items
+        OrderSummary order = orderSummaryRepository.findById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException("Order not found with ID: " + orderId));
+        
+        // 3. Validate order status
+        if (order.getOrderStatus() != OrderStatus.PAID && order.getOrderStatus() != OrderStatus.PROCESSING) {
+            throw new InvalidOrderStateException(
+                String.format("Order %d cannot be shipped. Current status: %s. Expected: PAID or PROCESSING",
+                    orderId, order.getOrderStatus())
+            );
+        }
+        
+        // 4. Update order status and shipping details
+        order.setOrderStatus(OrderStatus.SHIPPED);
+        order.setUpdatedAt(LocalDateTime.now());
+        
+        // 5. Set shipping information
+        order.setTrackingNumber(shippingDetails.getTrackingNumber());
+        order.setCarrierName(shippingDetails.getCarrierName());
+        order.setServiceType(shippingDetails.getServiceType());
+        order.setEstimatedDeliveryDate(shippingDetails.getEstimatedDeliveryDate());
+        order.setTrackingUrl(shippingDetails.getTrackingUrl());
+        order.setShippingNotes(shippingDetails.getNotes());
+        order.setShippedAt(LocalDateTime.now());
+        
+        // 6. Update all order items to SHIPPED status
+        List<OrderItem> orderItems = orderItemRepository.findByOrderSummaryId(orderId);
+        orderItems.forEach(item -> {
+            item.setItemStatus(OrderItemStatus.SHIPPED);
+            item.setUpdatedAt(LocalDateTime.now());
+        });
+        
+        // 7. Save the changes
+        OrderSummary shippedOrder = orderSummaryRepository.save(order);
+        orderItemRepository.saveAll(orderItems);
+        
+        log.info("Successfully shipped order ID: {} with tracking number: {}", 
+                orderId, shippingDetails.getTrackingNumber());
+                
+        // 8. TODO: Send shipping confirmation email/notification to customer
+        
+        return orderMapper.mapToOrderResponse(shippedOrder);
     }
 
     @Override
-    public OrderResDto deliverOrder(Long orderId) {
-        return null;
+    @Transactional
+//    @PreAuthorize("hasRole('DELIVERY_PARTNER') or hasRole('ADMIN')")
+    public OrderResDto deliverOrder(Long orderId, DeliveryDetailsDto deliveryDetails) throws InvalidOrderDetailsException {
+        log.info("Processing delivery for order ID: {}", orderId);
+        
+        // 1. Validate input
+        if (deliveryDetails == null) {
+            throw new IllegalArgumentException("Delivery details are required");
+        }
+        
+        // 2. Fetch the order with its items
+        OrderSummary order = orderSummaryRepository.findById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException("Order not found with ID: " + orderId));
+        
+        // 3. Validate order status
+        if (order.getOrderStatus() != OrderStatus.SHIPPED && order.getOrderStatus() != OrderStatus.OUT_FOR_DELIVERY) {
+            throw new InvalidOrderStateException(
+                String.format("Order %d cannot be delivered. Current status: %s. Expected: SHIPPED or OUT_FOR_DELIVERY",
+                    orderId, order.getOrderStatus())
+            );
+        }
+        
+        // 4. Update order status and delivery details
+        order.setOrderStatus(OrderStatus.DELIVERED);
+        order.setUpdatedAt(LocalDateTime.now());
+        
+        // 5. Set delivery information
+        order.setDeliveredAt(deliveryDetails.getDeliveredAt() != null ?
+                deliveryDetails.getDeliveredAt() : LocalDateTime.now());
+        order.setRecipientName(deliveryDetails.getRecipientName());
+        order.setRecipientRelationship(deliveryDetails.getRecipientRelationship());
+        order.setDeliveryNotes(deliveryDetails.getDeliveryNotes());
+        order.setDeliveryProof(deliveryDetails.getDeliveryProof());
+        order.setDeliveryPersonName(deliveryDetails.getDeliveryPersonName());
+        order.setDeliveryPersonContact(deliveryDetails.getDeliveryPersonContact());
+        order.setDeliveryAttempts(order.getDeliveryAttempts() != null ? 
+            order.getDeliveryAttempts() + 1 : 1);
+        order.setIsDelivered(true);
+        
+        // 6. Update all order items to DELIVERED status with proper status validation
+        List<OrderItem> orderItems = orderItemRepository.findByOrderSummaryId(orderId);
+        orderItems.forEach(item -> {
+            OrderItemStatus currentStatus = item.getItemStatus();
+            
+            // Use the validator to check if the item can be delivered
+            if (!OrderItemStatusValidator.canBeDelivered(currentStatus)) {
+                if (currentStatus == OrderItemStatus.DELIVERED) {
+                    log.warn("Item {} is already marked as DELIVERED. Skipping update.", item.getId());
+                } else {
+                    log.warn("Cannot mark item {} as DELIVERED. Current status: {}", 
+                        item.getId(), currentStatus);
+                }
+                return;
+            }
+            
+            // Only update status if it's in a valid pre-delivery state
+            item.setItemStatus(OrderItemStatus.DELIVERED);
+            item.setUpdatedAt(LocalDateTime.now());
+            log.debug("Updated item {} status to DELIVERED", item.getId());
+        });
+        
+        // 7. Save the changes
+        OrderSummary deliveredOrder = orderSummaryRepository.save(order);
+        orderItemRepository.saveAll(orderItems);
+        
+        log.info("Successfully delivered order ID: {} to {} at {}", 
+                orderId, 
+                deliveryDetails.getRecipientName(),
+                order.getDeliveredAt());
+                
+        // 8. TODO: Send delivery confirmation email/notification to customer
+        
+        return orderMapper.mapToOrderResponse(deliveredOrder);
+    }
+    
+    @Override
+    @Transactional
+    public OrderResDto returnOrder(Long orderId) throws InvalidOrderDetailsException {
+        log.info("Processing return for order ID: {}", orderId);
+
+        // 1. Fetch the order with its items
+        OrderSummary order = orderSummaryRepository.findById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException("Order not found with ID: " + orderId));
+
+        // 2. Validate if the order can be returned
+        validateStatusTransition(order.getOrderStatus(), OrderStatus.RETURNED);
+
+        // 3. Check if the order is in a returnable state (e.g., DELIVERED)
+        if (order.getOrderStatus() != OrderStatus.DELIVERED) {
+            throw new IllegalStateException("Order must be in DELIVERED status to be returned. Current status: "
+                    + order.getOrderStatus());
+        }
+
+        // 4. Process refund for the returned order
+        RefundReqDto refundReqDto = new RefundReqDto();
+        refundReqDto.setPaymentId(order.getPaymentId());
+        refundReqDto.setAmount(order.getTotalOrderAmount());
+        refundReqDto.setOrderId(orderId);
+
+        log.info("Initiating refund for order ID: {}", orderId);
+        RefundResDto refundResDto = restTemplate.postForObject(
+                ApplicationConfig.PAYMENT_SERVICE_URL + "/refund",
+                refundReqDto,
+                RefundResDto.class
+        );
+
+        // 5. Update order status to RETURNED and set refund details
+        order.setOrderStatus(OrderStatus.RETURNED);
+        order.setUpdatedAt(LocalDateTime.now());
+
+        if (refundResDto != null) {
+            order.setRefundId(refundResDto.getRefundId());
+            order.setRefundTransactionId(refundResDto.getRefundTransactionId());
+            order.setRefundDate(refundResDto.getRefundDate());
+            order.setRefundAmount(refundResDto.getRefundAmount());
+            log.info("Refund processed for order ID: {} with transaction ID: {}",
+                    orderId, refundResDto.getRefundTransactionId());
+        } else {
+            log.error("Failed to process refund for order ID: {}", orderId);
+            throw new IllegalStateException("Failed to process refund for order: " + orderId);
+        }
+
+        // 6. Update all order items to RETURNED status
+        List<OrderItem> orderItems = orderItemRepository.findByOrderSummaryId(orderId);
+        orderItems.forEach(item -> {
+            item.setItemStatus(OrderItemStatus.RETURNED);
+            item.setUpdatedAt(LocalDateTime.now());
+        });
+
+        // 7. Save the changes
+        OrderSummary returnedOrder = orderSummaryRepository.save(order);
+        orderItemRepository.saveAll(orderItems);
+        return orderMapper.mapToOrderResponse(returnedOrder);
     }
 
     @Override
-    public OrderResDto returnOrder(Long orderId) {
-        return null;
+    @Transactional
+    public OrderResDto replaceOrder(Long orderId, CreateOrderReqDto replacementOrderDto) throws InvalidOrderDetailsException {
+        log.info("Processing replacement for order ID: {}", orderId);
+        
+        // 1. Validate input
+        if (replacementOrderDto == null) {
+            throw new IllegalArgumentException("Replacement order details are required");
+        }
+        
+        // 2. Find the original order
+        OrderSummary originalOrder = orderSummaryRepository.findById(orderId)
+            .orElseThrow(() -> new InvalidOrderDetailsException("Original order not found with ID: " + orderId));
+        
+        // 3. Validate original order can be replaced
+        if (originalOrder.getOrderStatus() != OrderStatus.DELIVERED) {
+            throw new InvalidOrderStateException(
+                String.format("Cannot replace order in %s state. Order must be in DELIVERED state.", 
+                originalOrder.getOrderStatus()));
+        }
+        
+        // 4. Create a new replacement order
+        OrderSummary replacementOrder = new OrderSummary();
+        
+        // Copy relevant details from original order
+        replacementOrder.setUserId(originalOrder.getUserId());
+        replacementOrder.setUserName(originalOrder.getUserName());
+        replacementOrder.setEmail(originalOrder.getEmail());
+        replacementOrder.setPhone(originalOrder.getPhone());
+        replacementOrder.setBillingAddress(originalOrder.getBillingAddress());
+        replacementOrder.setShippingAddress(originalOrder.getShippingAddress());
+        replacementOrder.setParentOrderId(orderId); // Reference to original order
+        replacementOrder.setOrderStatus(OrderStatus.CREATED);
+        replacementOrder.setPaymentMethod(originalOrder.getPaymentMethod());
+        replacementOrder.setNotes("Replacement for order #" + originalOrder.getOrderNumber());
+        
+        // 5. Create order items from the replacement DTO
+        List<OrderItem> replacementItems = replacementOrderDto.getItems().stream()
+            .map(itemDto -> {
+                OrderItem item = new OrderItem();
+                item.setProductId(itemDto.getProductId());
+                item.setProductName(itemDto.getProductName());
+                item.setProductSku(itemDto.getSku());
+                item.setQuantity(itemDto.getQuantity());
+                item.setUnitPrice(itemDto.getUnitPrice());
+                item.setItemStatus(OrderItemStatus.ORDERED);
+                item.setOrderSummary(replacementOrder);
+                return item;
+            })
+            .collect(Collectors.toList());
+        
+        replacementOrder.setOrderItems(replacementItems);
+        
+        // 6. Calculate order totals
+        orderCalculator.calculateOrderTotals(replacementOrder, replacementItems);
+        
+        // 7. Save the replacement order
+        OrderSummary savedReplacementOrder = orderSummaryRepository.save(replacementOrder);
+        
+        // 8. Update original order status to indicate replacement is in progress
+        originalOrder.setOrderStatus(OrderStatus.REPLACEMENT_IN_PROGRESS);
+        orderSummaryRepository.save(originalOrder);
+        
+        log.info("Created replacement order ID: {} for original order ID: {}", 
+            savedReplacementOrder.getId(), orderId);
+            
+        // 9. TODO: Send notification to customer about replacement order
+        // 10. TODO: Initiate return process for the original items if needed
+        
+        return orderMapper.mapToOrderResponse(savedReplacementOrder);
     }
 
     @Override
-    public OrderResDto refundOrder(Long orderId) {
-        return null;
+    @Transactional
+    public OrderResDto replaceOrderItems(Long orderId, ReplaceOrderItemsReqDto replaceDto) 
+        throws InvalidOrderDetailsException {
+        
+        log.info("Processing replacement for order ID: {}", orderId);
+        
+        // 1. Find and validate the original order
+        OrderSummary order = orderSummaryRepository.findById(orderId)
+            .orElseThrow(() -> new InvalidOrderDetailsException("Order not found with ID: " + orderId));
+        
+        if (order.getOrderStatus() != OrderStatus.DELIVERED) {
+            throw new InvalidOrderStateException("Only delivered orders can have items replaced");
+        }
+
+        // 2. Get all items for this order
+        List<OrderItem> orderItems = orderItemRepository.findByOrderSummaryId(orderId);
+        Map<Long, OrderItem> orderItemsMap = orderItems.stream()
+            .collect(Collectors.toMap(OrderItem::getId, item -> item));
+        
+        // 3. Find and validate requested items to replace
+        List<OrderItem> itemsToReplace = new ArrayList<>();
+        List<Long> invalidItemIds = new ArrayList<>();
+        
+        for (Long itemId : replaceDto.getItemIdsToReplace()) {
+            OrderItem item = orderItemsMap.get(itemId);
+            if (item != null) {
+                itemsToReplace.add(item);
+            } else {
+                invalidItemIds.add(itemId);
+            }
+        }
+        
+        if (itemsToReplace.isEmpty()) {
+            throw new InvalidOrderDetailsException("None of the specified items belong to order ID: " + orderId);
+        }
+        
+        if (!invalidItemIds.isEmpty()) {
+            throw new InvalidOrderDetailsException("The following items were not found in order " + orderId + ": " + invalidItemIds);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        itemsToReplace.forEach(item -> {
+            item.setItemStatus(OrderItemStatus.REPLACED);
+            item.setUpdatedAt(now);
+            item.setNotes("Replaced - " + replaceDto.getReplacementReason());
+        });
+
+        // 3. Create a map of original items by ID for quick lookup
+        Map<Long, OrderItem> originalItemsMap = itemsToReplace.stream()
+            .collect(Collectors.toMap(OrderItem::getId, item -> item));
+            
+        // 4. Create new replacement items
+        List<OrderItem> newItems = new ArrayList<>();
+        
+        for (OrderItemReqDto itemDto : replaceDto.getNewItems()) {
+            OrderItem originalItem = originalItemsMap.get(itemDto.getReplaceItemId());
+            
+            OrderItem item = new OrderItem();
+            item.setProductId(itemDto.getProductId());
+            item.setProductName(itemDto.getProductName());
+            item.setProductSku(itemDto.getSku());
+            item.setQuantity(itemDto.getQuantity());
+            item.setUnitPrice(itemDto.getUnitPrice());
+            item.setItemStatus(OrderItemStatus.ORDERED);
+            item.setOrderSummary(order);
+            item.setReplacedItemId(originalItem.getId());
+            item.setReplacementSequence(originalItem.getReplacementSequence() + 1);
+            item.setReplacement(true);
+            item.setReplacementReason(replaceDto.getReplacementReason());
+            item.setNotes(String.format("Replacement #%d for item %d - %s", 
+                item.getReplacementSequence(),
+                originalItem.getId(),
+                replaceDto.getReplacementReason()));
+                
+            newItems.add(item);
+        }
+
+        // 4. Update order status and save
+        order.setOrderStatus(OrderStatus.REPLACEMENT_IN_PROGRESS);
+        order.getOrderItems().addAll(newItems);
+        
+        // 5. Recalculate order totals
+        orderCalculator.calculateOrderTotals(order, order.getOrderItems());
+        
+        OrderSummary updatedOrder = orderSummaryRepository.save(order);
+        orderItemRepository.saveAll(itemsToReplace);
+        orderItemRepository.saveAll(newItems);
+
+        // 6. Log the replacement
+        log.info("Replaced {} items in order {}. Added {} replacement items", 
+            itemsToReplace.size(), orderId, newItems.size());
+        
+        // 7. TODO: Trigger replacement workflow
+        // 8. TODO: Send notification to customer
+        
+        return orderMapper.mapToOrderResponse(updatedOrder);
+    }
+
+    @Override
+    public List<OrderItem> getReplacementHistory(Long itemId) {
+        return orderItemRepository.findReplacementsByItemId(itemId);
+    }
+
+    @Override
+    public List<OrderItem> getOrderReplacements(Long orderId) {
+        return orderItemRepository.findReplacementItemsByOrderId(orderId);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public OrderResDto getOrderByNumber(String orderNumber) {
+    public OrderResDto getOrderByNumber(String orderNumber) throws InvalidOrderDetailsException {
         log.info("Fetching order with number: {}", orderNumber);
         
         OrderSummary order = orderSummaryRepository.findByOrderNumber(orderNumber)
@@ -263,15 +734,35 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<OrderResDto> getUserOrders(String userId) {
-        log.info("Fetching all orders for user ID: {}", userId);
+    public Page<OrderResDto> getUserOrders(String userId, int page, int size) throws InvalidDetailsException {
+        log.info("Fetching page {} of orders for user ID: {}, page size: {}", page, userId, size);
         
-        List<OrderSummary> userOrders = orderSummaryRepository.findByUserIdOrderByCreatedAtDesc(userId);
-        log.debug("Found {} orders for user ID: {}", userOrders.size(), userId);
+        if (page < 0) {
+            throw new IllegalArgumentException("Page index must not be less than zero");
+        }
+        if (size < 1) {
+            throw new IllegalArgumentException("Page size must not be less than one");
+        }
         
-        return userOrders.stream()
-                .map(orderMapper::mapToOrderResponse)
-                .collect(java.util.stream.Collectors.toList());
+        Page<OrderSummary> userOrdersPage = orderSummaryRepository.findByUserIdOrderByCreatedAtDesc(
+            userId, 
+            PageRequest.of(page, size, Sort.by("createdAt").descending())
+        );
+        
+        log.debug("Found {} orders for user ID: {} (page {} of {})", 
+                userOrdersPage.getNumberOfElements(), 
+                userId, 
+                userOrdersPage.getNumber() + 1, 
+                userOrdersPage.getTotalPages());
+        
+        return userOrdersPage.map(orderMapper::mapToOrderResponse);
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderResDto> getUserOrders(String userId) throws InvalidDetailsException {
+        // This method now uses the default implementation in the interface
+        return OrderService.super.getUserOrders(userId);
     }
 
     @Override
@@ -281,7 +772,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<String, Integer> hasUserPurchasedProduct(String userId, String productId) {
+    public Map<String, Integer> hasUserPurchasedProduct(String userId, String productId) throws InvalidDetailsException {
         log.debug("Checking if user {} has purchased product {}", userId, productId);
         
         // Consider an order as purchased if it's in one of these statuses
@@ -303,7 +794,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<String, Integer> hasUserPurchasedProducts(String userId, List<String> productIds) {
+    public Map<String, Integer> hasUserPurchasedProducts(String userId, List<String> productIds) throws InvalidDetailsException {
         log.debug("Checking purchased products for user {} from product list: {}", userId, productIds);
         
         if (productIds == null || productIds.isEmpty()) {
@@ -335,6 +826,36 @@ public class OrderServiceImpl implements OrderService {
         
         log.debug("Purchase status for user {}: {}", userId, result);
         return result;
+    }
+
+    @Override
+    public PaymentStatusResDto getPaymentStatus(Long orderId) throws InvalidOrderDetailsException {
+        log.info("Fetching payment status for order ID: {}", orderId);
+
+        OrderSummary order = orderSummaryRepository.findById(orderId)
+                .orElseThrow(() -> new OrderNotFoundException("Order not found with ID: " + orderId));
+
+//        if (order.getOrderStatus() == OrderStatus.PAID) {
+//            return orderMapper.mapToOrderResponse(order);
+//        }
+        PaymentStatusResDto paymentStatusResDto = new PaymentStatusResDto();
+        paymentStatusResDto.setOrderId(orderId);
+        paymentStatusResDto.setPaymentId(order.getPaymentId());
+        paymentStatusResDto.setPaymentStatus(order.getPaymentStatus());
+        paymentStatusResDto.setPaymentDate(order.getPaymentStatusDate());
+        return paymentStatusResDto;
+    }
+
+    @Override
+    public void updatePaymentStatus(PaymentStatusReqDto paymentStatusReqDto) throws InvalidOrderDetailsException {
+        orderSummaryRepository.findById(paymentStatusReqDto.getOrderId())
+                .ifPresentOrElse(order -> {
+                    order.setPaymentStatus(paymentStatusReqDto.getNewPaymentStatus());
+                    order.setOrderStatus(OrderStatus.PAID);
+                    orderSummaryRepository.save(order);
+                },
+                        () -> { throw new InvalidOrderDetailsException("Order not found with ID: " + paymentStatusReqDto.getOrderId());
+                });
     }
 
     private OrderItem createOrderItem(CreateOrderReqDto.OrderItemReqDto itemDto, OrderSummary order) {

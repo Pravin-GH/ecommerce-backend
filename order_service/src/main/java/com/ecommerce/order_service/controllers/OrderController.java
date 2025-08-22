@@ -1,7 +1,7 @@
 package com.ecommerce.order_service.controllers;
 
-import com.ecommerce.order_service.dtos.CreateOrderReqDto;
-import com.ecommerce.order_service.dtos.OrderResDto;
+import com.ecommerce.order_service.dtos.*;
+import com.ecommerce.order_service.exceptions.InvalidDetailsException;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
 import com.ecommerce.order_service.exceptions.OrderNotFoundException;
 import com.ecommerce.order_service.models.OrderStatus;
@@ -37,9 +37,7 @@ public class OrderController {
 //              description = "Creates a new order with the provided items")
 //    @ApiResponse(responseCode = "201", description = "Order created successfully")
 //    @ApiResponse(responseCode = "400", description = "Invalid order details")
-    public OrderResDto createOrder(
-            @Valid @RequestBody CreateOrderReqDto createOrderReqDto
-    ) throws InvalidOrderDetailsException {
+    public CreateOrderResDto createOrder(@Valid @RequestBody CreateOrderReqDto createOrderReqDto) throws InvalidOrderDetailsException {
         log.info("Received request to create new order for user: {}", createOrderReqDto.getUserId());
         log.debug("Order details: {}", createOrderReqDto);
         try {
@@ -50,7 +48,7 @@ public class OrderController {
         }
     }
 
-    @PatchMapping("/{orderId}/status")
+    @PatchMapping("/{orderId}")
     public OrderResDto updateOrderStatus(
             @PathVariable @NotNull(message = "Order ID is required") Long orderId,
             @RequestParam @NotNull(message = "Status is required") OrderStatus status) {
@@ -71,16 +69,27 @@ public class OrderController {
         return orderService.cancelOrder(orderId);
     }
 
-    @GetMapping("/number/{orderNumber}")
+    @GetMapping("/payment/{orderId}")
+    public PaymentStatusResDto getPaymentStatus(@PathVariable Long orderId) {
+        log.info("Received request to get payment status for order ID: {}", orderId);
+        return orderService.getPaymentStatus(orderId);
+    }
+
+    @PostMapping("/payment")
+    public void updatePaymentStatus(@RequestBody PaymentStatusReqDto paymentStatusReqDto) {
+        log.info("Received request to update payment status for order ID: {}", paymentStatusReqDto.getOrderId());
+        orderService.updatePaymentStatus(paymentStatusReqDto);
+    }
+    @GetMapping("/no/{orderNumber}")
     public OrderResDto getOrderByNumber(
             @PathVariable @NotNull(message = "Order number is required") String orderNumber) {
         log.info("Received request to get order by number: {}", orderNumber);
         return orderService.getOrderByNumber(orderNumber);
     }
 
-    @GetMapping("/user/{userId}")
+    @GetMapping("/userid/{userId}")
     public List<OrderResDto> getUserOrders(
-            @PathVariable @NotNull(message = "User ID is required") String userId) {
+            @PathVariable @NotNull(message = "User ID is required") String userId) throws InvalidDetailsException {
         log.info("Received request to get all orders for user: {}", userId);
         return orderService.getUserOrders(userId);
     }
@@ -88,7 +97,7 @@ public class OrderController {
     @GetMapping("/purchase/check")
     public Map<String, Integer> hasUserPurchasedProduct(
             @RequestParam @NotNull(message = "User ID is required") String userId,
-            @RequestParam @NotNull(message = "Product ID is required") String productId) {
+            @RequestParam @NotNull(message = "Product ID is required") String productId) throws InvalidDetailsException {
         log.info("Checking if user {} has purchased product {}", userId, productId);
         return orderService.hasUserPurchasedProduct(userId, productId);
     }
@@ -96,8 +105,10 @@ public class OrderController {
     @GetMapping("/purchase/check-multiple")
     public Map<String, Integer> hasUserPurchasedProducts(
             @RequestParam @NotNull(message = "User ID is required") String userId,
-            @RequestParam @NotNull(message = "Product IDs are required") List<String> productIds) {
+            @RequestParam @NotNull(message = "Product IDs are required") List<String> productIds) throws InvalidDetailsException {
         log.info("Checking if user {} has purchased products: {}", userId, productIds);
         return orderService.hasUserPurchasedProducts(userId, productIds);
     }
+
+
 }

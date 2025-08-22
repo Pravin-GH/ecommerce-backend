@@ -10,6 +10,7 @@ public enum OrderItemStatus {
     OUT_FOR_DELIVERY,
     DELIVERED,
     RETURNED,
+    REPLACED,
     REFUNDED,
     CANCELLED,
     BACKORDER, //not available, but on backorder list to be processed
