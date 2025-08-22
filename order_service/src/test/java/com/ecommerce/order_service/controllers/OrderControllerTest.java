@@ -1,6 +1,7 @@
 package com.ecommerce.order_service.controllers;
 
 import com.ecommerce.order_service.dtos.CreateOrderReqDto;
+import com.ecommerce.order_service.dtos.CreateOrderResDto;
 import com.ecommerce.order_service.dtos.OrderResDto;
 import com.ecommerce.order_service.exception.GlobalExceptionHandler;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
@@ -74,13 +75,13 @@ class OrderControllerTest {
     @Autowired
     private OrderController orderController;
 
-    private OrderResDto sampleOrder;
+    private CreateOrderResDto sampleOrderResponse;
     private CreateOrderReqDto createOrderReqDto;
 
     @BeforeEach
     void setUp() {
         // Setup sample order response
-        sampleOrder = OrderResDto.builder()
+        OrderResDto orderResDto = OrderResDto.builder()
                 .id(1L)
                 .orderNumber("ORD-12345")
                 .userId("user123")
@@ -91,6 +92,10 @@ class OrderControllerTest {
                 .shippingCost(new BigDecimal("10.00"))
                 .total(new BigDecimal("119.98"))
                 .build();
+                
+        sampleOrderResponse = new CreateOrderResDto();
+        sampleOrderResponse.setOrderResDto(orderResDto);
+        sampleOrderResponse.setPaymentLink("https://payment.example.com/123");
 
         // Create shipping address
         OrderAddress shippingAddress = new OrderAddress();
@@ -133,34 +138,75 @@ class OrderControllerTest {
 
     @Test
     void createOrder_ShouldReturnCreatedOrder() throws Exception, InvalidOrderDetailsException {
-        when(orderService.createOrder(ArgumentMatchers.any(CreateOrderReqDto.class))).thenReturn(sampleOrder);
+        when(orderService.createOrder(ArgumentMatchers.any(CreateOrderReqDto.class))).thenReturn(sampleOrderResponse);
 
         mockMvc.perform(post("/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(createOrderReqDto)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.orderNumber", is(sampleOrder.getOrderNumber())))
-                .andExpect(jsonPath("$.userId", is(sampleOrder.getUserId())));
+                .andExpect(jsonPath("$.orderResDto.orderNumber", is(sampleOrderResponse.getOrderResDto().getOrderNumber())))
+                .andExpect(jsonPath("$.orderResDto.userId", is(sampleOrderResponse.getOrderResDto().getUserId())))
+                .andExpect(jsonPath("$.paymentLink", is(sampleOrderResponse.getPaymentLink())));
     }
 
     @Test
     void getOrderByNumber_ShouldReturnOrder() throws Exception {
-        when(orderService.getOrderByNumber(anyString())).thenReturn(sampleOrder);
+        // Create a sample order response
+        OrderResDto orderResDto = OrderResDto.builder()
+                .id(1L)
+                .orderNumber("ORD-12345")
+                .userId("user123")
+                .orderDate(LocalDateTime.now())
+                .status(OrderStatus.CREATED)
+                .subtotal(new BigDecimal("99.99"))
+                .tax(new BigDecimal("9.99"))
+                .shippingCost(new BigDecimal("10.00"))
+                .total(new BigDecimal("119.98"))
+                .build();
+                
+        when(orderService.getOrderByNumber(anyString())).thenReturn(orderResDto);
 
         mockMvc.perform(get("/orders/number/ORD-12345"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.orderNumber", is(sampleOrder.getOrderNumber())));
+                .andExpect(jsonPath("$.orderNumber", is("ORD-12345")))
+                .andExpect(jsonPath("$.userId", is("user123")));
     }
 
     @Test
     void getUserOrders_ShouldReturnUserOrders() throws Exception {
-        List<OrderResDto> orders = Arrays.asList(sampleOrder, sampleOrder);
+        // Create a list of OrderResDto (not CreateOrderResDto since getUserOrders returns List<OrderResDto>)
+        OrderResDto order1 = OrderResDto.builder()
+                .id(1L)
+                .orderNumber("ORD-12345")
+                .userId("user123")
+                .orderDate(LocalDateTime.now())
+                .status(OrderStatus.CREATED)
+                .subtotal(new BigDecimal("99.99"))
+                .tax(new BigDecimal("9.99"))
+                .shippingCost(new BigDecimal("10.00"))
+                .total(new BigDecimal("119.98"))
+                .build();
+                
+        OrderResDto order2 = OrderResDto.builder()
+                .id(2L)
+                .orderNumber("ORD-67890")
+                .userId("user123")
+                .orderDate(LocalDateTime.now())
+                .status(OrderStatus.PROCESSING)
+                .subtotal(new BigDecimal("149.99"))
+                .tax(new BigDecimal("14.99"))
+                .shippingCost(new BigDecimal("15.00"))
+                .total(new BigDecimal("179.98"))
+                .build();
+                
+        List<OrderResDto> orders = Arrays.asList(order1, order2);
         when(orderService.getUserOrders(anyString())).thenReturn(orders);
 
         mockMvc.perform(get("/orders/user/user123"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[0].userId", is(sampleOrder.getUserId())));
+                .andExpect(jsonPath("$[0].userId", is("user123")))
+                .andExpect(jsonPath("$[1].userId", is("user123")));
     }
 
     @Test
