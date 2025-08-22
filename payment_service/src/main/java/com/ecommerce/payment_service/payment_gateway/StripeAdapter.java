@@ -9,17 +9,20 @@ import com.stripe.param.PaymentLinkCreateParams;
 import com.stripe.param.PriceCreateParams;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
 
+@Service
 public class StripeAdapter implements PaymentGateway {
     @Value("${stripe.apikey}")
     private String apiKey;
 
-/*
     @PostConstruct
     public void init() {
+        if (this.apiKey == null || this.apiKey.isBlank()) {
+            throw new IllegalStateException("Stripe API key is not configured. Please set 'stripe.apikey' in application.properties");
+        }
         Stripe.apiKey = this.apiKey;
     }
-*/
 
 
     @Override

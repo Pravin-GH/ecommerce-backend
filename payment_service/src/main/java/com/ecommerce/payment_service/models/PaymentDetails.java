@@ -46,7 +46,7 @@ public class PaymentDetails {
     private String currency;
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
-    private String paymentStatus;
+    private PaymentStatus paymentStatus;
     @Column
     private LocalDateTime processedAt;
 
