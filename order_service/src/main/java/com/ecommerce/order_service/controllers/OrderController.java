@@ -4,6 +4,7 @@ import com.ecommerce.order_service.dtos.*;
 import com.ecommerce.order_service.exceptions.InvalidDetailsException;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
 import com.ecommerce.order_service.exceptions.OrderNotFoundException;
+import com.ecommerce.order_service.models.OrderItem;
 import com.ecommerce.order_service.models.OrderStatus;
 import com.ecommerce.order_service.services.OrderService;
 //import io.swagger.v3.oas.annotations.Operation;
@@ -11,6 +12,7 @@ import com.ecommerce.order_service.services.OrderService;
 //import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +25,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/orders")
+@RequiredArgsConstructor
 public class OrderController {
 
     OrderService orderService;
@@ -110,5 +113,25 @@ public class OrderController {
         return orderService.hasUserPurchasedProducts(userId, productIds);
     }
 
+    @PostMapping("/{orderId}/replace-items")
+    @ResponseStatus(HttpStatus.OK)
+    public OrderResDto replaceOrderItems(
+            @PathVariable Long orderId,
+            @Valid @RequestBody ReplaceOrderItemsReqDto replaceDto) {
+        log.info("Received request to replace items for order ID: {}", orderId);
+        return orderService.replaceOrderItems(orderId, replaceDto);
+    }
+
+    @GetMapping("/items/{itemId}/replacement-history")
+    public List<OrderItem> getReplacementHistory(@PathVariable Long itemId) {
+        log.info("Fetching replacement history for item ID: {}", itemId);
+        return orderService.getReplacementHistory(itemId);
+    }
+
+    @GetMapping("/{orderId}/replacements")
+    public List<OrderItem> getOrderReplacements(@PathVariable Long orderId) {
+        log.info("Fetching all replacements for order ID: {}", orderId);
+        return orderService.getOrderReplacements(orderId);
+    }
 
 }
