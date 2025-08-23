@@ -32,7 +32,8 @@ build/
 ### VS Code ###
 .vscode/
 /Project_Report/
-/__Documents/Project_Report.md
+/documents/Docs/Project_Report.md
 /order_service_ai/
 /order_service_old/
-/__Documents/
+/documents/Docs/
+/documents/
