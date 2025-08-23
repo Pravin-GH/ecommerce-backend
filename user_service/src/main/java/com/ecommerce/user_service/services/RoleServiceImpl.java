@@ -25,6 +25,7 @@ public class RoleServiceImpl implements RoleService {
     @Override
     public Role createRole(Role role) throws InvalidRoleDetailsException {
         validateCreateRoleDetails(role);
+        role.setId(null);
 
         return roleRepository.save(role);
     }

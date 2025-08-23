@@ -30,8 +30,10 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     Optional<Role> findByRoleName(String roleName);
     Optional<Role> findByRoleNameIgnoreCase(String roleName);
 
+/*
     @Override @NonNull
     <S extends Role> S save(@NonNull S role);
+*/
 
     @Override
     void delete(@NonNull Role entity);
