@@ -14,6 +14,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,12 +25,13 @@ import java.util.Map;
 @Slf4j
 
 @RestController
-@RequestMapping("/orders")
+@RequestMapping({"/orders", "/orders/"})
 @RequiredArgsConstructor
 public class OrderController {
 
     OrderService orderService;
 
+    @Autowired
     public OrderController(OrderService orderService) {
         this.orderService = orderService;
     }
@@ -83,6 +85,15 @@ public class OrderController {
         log.info("Received request to update payment status for order ID: {}", paymentStatusReqDto.getOrderId());
         orderService.updatePaymentStatus(paymentStatusReqDto);
     }
+
+    @GetMapping("/{orderId}")
+    public OrderResDto getOrderById(
+            @PathVariable @NotNull(message = "Order number is required") Long orderId) {
+        log.info("Received request to get order by number: {}", orderId);
+
+        return orderService.getOrderById(orderId);
+    }
+
     @GetMapping("/no/{orderNumber}")
     public OrderResDto getOrderByNumber(
             @PathVariable @NotNull(message = "Order number is required") String orderNumber) {

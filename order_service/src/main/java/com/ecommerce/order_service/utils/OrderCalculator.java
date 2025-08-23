@@ -45,13 +45,14 @@ public class OrderCalculator {
                 .map(OrderItem::getTaxAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         
-        // Calculate shipping cost
-        BigDecimal shippingCost = calculateShippingCost(order, items);
-        
+
         // Set calculated values
         order.setTotalOrderAmount(subtotal);
         order.setTotalDiscount(totalDiscount);
         order.setTotalTax(totalTax);
+
+        // Calculate shipping cost
+        BigDecimal shippingCost = calculateShippingCost(order, items);
         order.setTotalShippingCost(shippingCost);
         order.setTotalAmountToPay(calculateFinalTotal(order));
     }

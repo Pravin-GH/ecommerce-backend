@@ -13,6 +13,7 @@ import com.ecommerce.order_service.utils.OrderCalculator;
 import com.ecommerce.order_service.utils.OrderNumberGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -41,6 +42,16 @@ public class OrderServiceImpl implements OrderService {
     private final OrderMapper orderMapper;
     private RestTemplate restTemplate;
 
+    @Autowired
+    public OrderServiceImpl(OrderSummaryRepository orderSummaryRepository, OrderItemRepository orderItemRepository,
+                            OrderCalculator orderCalculator, OrderMapper orderMapper, RestTemplate restTemplate) {
+        this.orderSummaryRepository = orderSummaryRepository;
+        this.orderItemRepository = orderItemRepository;
+        this.orderCalculator = orderCalculator;
+        this.orderMapper = orderMapper;
+        this.restTemplate = restTemplate;
+    }
+
     @Override
     @Transactional
     public CreateOrderResDto createOrder(CreateOrderReqDto createOrderReqDto) throws InvalidOrderDetailsException {
@@ -55,12 +66,18 @@ public class OrderServiceImpl implements OrderService {
             order.setOrderNumber(OrderNumberGenerator.generateOrderNumber());
             order.setUserId(createOrderReqDto.getUserId());
             order.setOrderStatus(OrderStatus.CREATED);
+            order.setTotalItems((long) createOrderReqDto.getItems().size());
+            order.setTotalOrderAmount(BigDecimal.ZERO);
             order.setPaymentStatus(PaymentStatus.PENDING);
             order.setShipmentStatus(ShipmentStatus.PENDING);
             order.setPaymentMethod(createOrderReqDto.getPaymentMethod());
             order.setPromoCode(createOrderReqDto.getPromoCode());
             order.setNotes(createOrderReqDto.getNotes());
-            
+            order.setUserId(createOrderReqDto.getUserId());
+            order.setUserName(createOrderReqDto.getUserName());
+            order.setEmail(createOrderReqDto.getEmail());
+            order.setPhone(createOrderReqDto.getPhone());
+
             // 3. Set addresses with validation
             setOrderAddresses(order, createOrderReqDto.getBillingAddress(), createOrderReqDto.getShippingAddress());
             
@@ -78,6 +95,7 @@ public class OrderServiceImpl implements OrderService {
             // 7. Save order and items
             OrderSummary savedOrder = orderSummaryRepository.save(order);
             orderItemRepository.saveAll(orderItems);
+
             
             log.info("Successfully created order with id: {} and number: {}", 
                     savedOrder.getId(), savedOrder.getOrderNumber());
@@ -187,7 +205,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public OrderResDto getOrder(Long orderId) {
+    public OrderResDto getOrderById(Long orderId) {
         log.info("Fetching order with ID: {}", orderId);
         
         OrderSummary order = orderSummaryRepository.findById(orderId)
@@ -875,6 +893,13 @@ public class OrderServiceImpl implements OrderService {
                 itemDto.getTax()
         ));
         item.setItemStatus(OrderItemStatus.ORDERED);
+        
+        // Add the item to the order's items list to maintain the bidirectional relationship
+        if (order.getOrderItems() == null) {
+            order.setOrderItems(new ArrayList<>());
+        }
+        order.getOrderItems().add(item);
+        
         return item;
     }
 

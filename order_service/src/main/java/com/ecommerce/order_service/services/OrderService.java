@@ -15,7 +15,7 @@ import java.util.Map;
 @Service
 public interface OrderService {
     CreateOrderResDto createOrder(CreateOrderReqDto createOrderReqDto) throws InvalidOrderDetailsException;
-    OrderResDto getOrder(Long orderId) throws InvalidOrderDetailsException;
+    OrderResDto getOrderById(Long orderId) throws InvalidOrderDetailsException;
     OrderResDto updateOrderStatus(Long orderId, OrderStatus status) throws InvalidOrderDetailsException;
     OrderResDto cancelOrder(Long orderId) throws InvalidOrderDetailsException;
     OrderResDto processPayment(Long orderId) throws InvalidOrderDetailsException;

@@ -7,7 +7,7 @@ import org.springframework.web.client.RestTemplate;
 @Configuration
 public class ApplicationConfig {
 
-    public static final String PAYMENT_SERVICE_URL = "https://localhost:8083/payment/";
+    public static final String PAYMENT_SERVICE_URL = "http://localhost:9010/payment/";
 
     @Bean
     public RestTemplate restTemplate() {
