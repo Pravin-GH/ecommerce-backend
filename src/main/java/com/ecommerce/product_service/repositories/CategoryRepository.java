@@ -11,7 +11,6 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     @Override
     List<Category> findAll();
 
-    @Override
     Optional<Category> findById(Long categoryId);
 
     Optional<Category> findByCategoryName(String categoryName);

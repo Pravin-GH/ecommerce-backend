@@ -10,6 +10,10 @@ import com.ecommerce.product_service.models.Product;
 import com.ecommerce.product_service.repositories.CategoryRepository;
 import com.ecommerce.product_service.repositories.ProductRepository;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -26,6 +30,16 @@ public class SelfProductService implements ProductService {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
     }
+
+    @Override
+    public Page<Product> findProductsByCategoryId(long categoryId, Pageable pageable) throws CategoryNotFoundException, ProductNotFoundException {
+        Page<Product> products = productRepository.findByCategoryId(categoryId, pageable);
+        if (products.isEmpty()) {
+            throw new ProductNotFoundException("No products found for category id: " + categoryId);
+        }
+        return products;
+    }
+
     @Override
     public Product getProductById(long id) throws ProductNotFoundException {
         Optional<Product> productOptional = productRepository.findById(id);//.orElseThrow(ProductNotFoundException::new );
@@ -96,6 +110,25 @@ public class SelfProductService implements ProductService {
     @Override
     public void deleteProduct(long id) throws ProductNotFoundException {
         productRepository.deleteById(id);
+    }
+
+    @Override
+    public Page<Product> findProductsByCategoryIdAndSearchKeyword(Long categoryId, String searchKeyword, String sortField, String sortDir, Pageable pageable) {
+        Sort sort = Sort.by(sortField != null ? sortField : "name");
+        sort = "desc".equalsIgnoreCase(sortDir) ? sort.descending() : sort.ascending();
+        Pageable sortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+
+        return productRepository.findProductsByCategoryIdAndKeyword(categoryId, searchKeyword != null ? searchKeyword :
+                "", sortedPageable);
+    }
+
+    @Override
+    public Page<Product> findProductsBySearchKey(Object o, String searchKeyword, String sortField, String sortDir, Pageable pageable) {
+        Sort sort = Sort.by(sortField != null ? sortField : "name");
+        sort = "desc".equalsIgnoreCase(sortDir) ? sort.descending() : sort.ascending();
+        Pageable sortedPageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+
+        return productRepository.findProductsBySearchKey(searchKeyword != null ? searchKeyword : "", sortedPageable);
     }
 
     private void validateCreateProductAndCategory(Product product) throws InvalidProductDetailsException,

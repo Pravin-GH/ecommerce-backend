@@ -8,7 +8,13 @@ import com.ecommerce.product_service.exceptions.InvalidProductDetailsException;
 import com.ecommerce.product_service.exceptions.ProductNotFoundException;
 import com.ecommerce.product_service.models.Category;
 import com.ecommerce.product_service.models.Product;
+import com.ecommerce.product_service.repositories.ProductRepository;
 import com.ecommerce.product_service.services.self_product_service.ProductService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,7 +31,6 @@ public class ProductController {
     private final ProductService productService;
     private Product product;
 
-
 //    public ProductController(RestTemplate restTemplate) {
 //        this.restTemplate = restTemplate;
 //    }
@@ -34,6 +39,50 @@ public class ProductController {
     public ProductController(ProductService productService) {
         this.productService = productService;
     }
+
+
+    @GetMapping({"/cat/{catid}", "/cat/{catid}/"})
+    public ResponseEntity<Page<Product>> getProductsByCategory(
+            @PathVariable("catid") Long categoryId,
+            @RequestParam(name = "page", defaultValue = "0") int pageNo,
+            @RequestParam(name = "sort", defaultValue = "title") String sortField,
+            @RequestParam(name = "dir", defaultValue = "asc") String sortDir,
+            @RequestParam(name = "size", defaultValue = "10") int size) throws CategoryNotFoundException,
+            ProductNotFoundException {
+        Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortField).ascending() : Sort.by(sortField).descending();
+        Pageable pageable = PageRequest.of(pageNo, size, sort);
+        Page<Product> products = productService.findProductsByCategoryId(categoryId, pageable);
+        return ResponseEntity.ok(products);
+    }
+
+    @GetMapping({"/cat/{catid}/{searchKeyword}", "/cat/{catid}/{searchKeyword}/"})
+    public ResponseEntity<Page<Product>> getProductsByCategory(
+            @PathVariable("catid") Long categoryId,
+            @PathVariable("searchKeyword") String searchKeyword,
+            @RequestParam(name = "field", defaultValue = "title") String sortField,
+            @RequestParam(name = "page", defaultValue = "0") int pageNo,
+            @RequestParam(name = "dir", defaultValue = "dsc") String sortDir,
+            @RequestParam("size") int size) throws CategoryNotFoundException, ProductNotFoundException {
+        Pageable pageable = PageRequest.of(pageNo, size);
+        Page<Product> products = productService.findProductsByCategoryIdAndSearchKeyword(categoryId, searchKeyword,
+                sortField, sortDir, pageable);
+        return ResponseEntity.ok(products);
+    }
+
+    @GetMapping("/search/{searchKeyword}")
+    public ResponseEntity<Page<Product>> searchProducts(
+            @PathVariable("searchKeyword") String searchKeyword,
+            @RequestParam(name = "field", defaultValue = "title") String sortField,
+            @RequestParam(name = "page", defaultValue = "0") int pageNo,
+            @RequestParam(name = "dir", defaultValue = "dsc") String sortDir,
+            @RequestParam("size") int size) throws ProductNotFoundException {
+        Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortField).ascending() : Sort.by(sortField).descending();
+        Pageable pageable = PageRequest.of(pageNo, size, sort);
+        Page<Product> products = productService.findProductsBySearchKey(null, searchKeyword,
+                sortField, sortDir, pageable);
+        return ResponseEntity.ok(products);
+    }
+
 
     @GetMapping("/{id}")
     public ResponseEntity<ProductResDto> getProduct(@PathVariable int id) throws ProductNotFoundException {

@@ -9,6 +9,8 @@ import com.ecommerce.product_service.exceptions.ProductNotFoundException;
 import com.ecommerce.product_service.models.Category;
 import com.ecommerce.product_service.models.Product;
 import com.ecommerce.product_service.services.self_product_service.ProductService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,11 @@ public class FakeStoreProductServiceImpl implements ProductService {
 
     public FakeStoreProductServiceImpl(RestTemplate restTemplate) {
         this.restTemplate = restTemplate;
+    }
+
+    @Override
+    public Page<Product> findProductsByCategoryId(long categoryId, Pageable pageable) throws CategoryNotFoundException, ProductNotFoundException {
+        return null;
     }
 
     @Override
@@ -97,6 +104,16 @@ public class FakeStoreProductServiceImpl implements ProductService {
     @Override
     public void deleteProduct(long id) {//throws ProductNotFoundException} throws ProductNotFoundException {
         restTemplate.delete(ApplicationConfig.getUrlPrefix() + id);
+    }
+
+    @Override
+    public Page<Product> findProductsByCategoryIdAndSearchKeyword(Long categoryId, String searchKeyword, String sortField, String sortDir, Pageable pageable) {
+        return null;
+    }
+
+    @Override
+    public Page<Product> findProductsBySearchKey(Object o, String searchKeyword, String sortField, String sortDir, Pageable pageable) {
+        return null;
     }
 
     public Product prepareProduct(FakeStoreProductDto fakeStoreProductDto) throws ProductNotFoundException {

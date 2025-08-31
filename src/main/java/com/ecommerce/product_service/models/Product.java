@@ -8,7 +8,7 @@ import lombok.Setter;
 
 @Setter
 @Getter
-@Entity(name = "products")
+@Entity//(name = "products")
 public class Product extends BaseModel {
     private String title;
     private String description;

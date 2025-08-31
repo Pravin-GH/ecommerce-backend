@@ -4,7 +4,9 @@ import com.ecommerce.product_service.dtos.CategoryReqDto;
 import com.ecommerce.product_service.dtos.CategoryResDto;
 import com.ecommerce.product_service.exceptions.InvalidCategoryDetailsException;
 import com.ecommerce.product_service.models.Category;
+import com.ecommerce.product_service.repositories.CategoryRepository;
 import com.ecommerce.product_service.services.self_product_service.SelfCategoryService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -17,15 +19,20 @@ import java.util.List;
 public class CategoryController {
     SelfCategoryService selfCategoryService;
 
+    @Autowired
+    private CategoryRepository categoryRepository;
+
     public CategoryController(SelfCategoryService selfCategoryService) {
         this.selfCategoryService = selfCategoryService;
     }
 
+/*
     @GetMapping("/{id}")
     public ResponseEntity<CategoryResDto> getSingleCategory(@PathVariable Long id) throws InvalidCategoryDetailsException {
         CategoryResDto categoryResDto = prepareCategoryRes(selfCategoryService.getSingleCategory(id));
         return new ResponseEntity<>(categoryResDto, HttpStatus.OK);
     }
+*/
 
     @GetMapping({"", "/"})
     public ResponseEntity<List<CategoryResDto>> getAllCategories() throws InvalidCategoryDetailsException {
@@ -59,6 +66,13 @@ public class CategoryController {
     public ResponseEntity<CategoryResDto> deleteCategory(@PathVariable Long id) throws InvalidCategoryDetailsException {
         Category category = selfCategoryService.deleteCategory(id);
         return new ResponseEntity<>(prepareCategoryRes(category), HttpStatus.ACCEPTED);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Category> getCategoryById(@PathVariable Long id) {
+        return categoryRepository.findById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
 
 //    @DeleteMapping("/{id}")

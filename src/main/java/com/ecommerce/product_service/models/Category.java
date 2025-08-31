@@ -24,9 +24,11 @@ public class Category extends BaseModel {
 // In order to fetch products lazily, must use
 // @Transactional in the service method - can't apply selectively to set of queries - all queries in method will be
 // considered as part of transaction
+/*
     @OneToMany(mappedBy = "category", cascade = CascadeType.REMOVE, fetch = FetchType.LAZY) //FetchType.EAGER)
 //{CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REFRESH})
     List<Product> productList;
+*/
 
 
     public String validateCreateCategory() {
