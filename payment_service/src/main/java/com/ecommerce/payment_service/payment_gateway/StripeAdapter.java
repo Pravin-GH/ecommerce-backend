@@ -5,8 +5,10 @@ import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentLink;
 import com.stripe.model.Price;
+import com.stripe.model.Product;
 import com.stripe.param.PaymentLinkCreateParams;
 import com.stripe.param.PriceCreateParams;
+import com.stripe.param.ProductCreateParams;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -33,18 +35,26 @@ public class StripeAdapter implements PaymentGateway {
 
         Stripe.apiKey = this.apiKey;
 
+        ProductCreateParams productParams = ProductCreateParams.builder()
+//                .setId("price_1234")
+                .setName("My Product")
+                .setType(ProductCreateParams.Type.GOOD)
+                .build();
+
+        Product product = Product.create(productParams);
+
         PriceCreateParams params =
                 PriceCreateParams.builder()
                         .setCurrency("inr")//"usd")
-                        .setUnitAmount(1000L)
-                        .setProduct("{{PRODUCT_ID}}")
+                        .setUnitAmount(10000L)
+                        .setProduct(product.getId())
                         .build();
 
         Price price = Price.create(params);
 
         // Create line items
         PaymentLinkCreateParams.LineItem lineItem = PaymentLinkCreateParams.LineItem.builder()
-                .setPrice("price_1234") // Replace with your actual Price ID
+                .setPrice(price.getId()) // Replace with your actual Price ID
                 .setQuantity(1L)
                 .build();
 
@@ -56,7 +66,8 @@ public class StripeAdapter implements PaymentGateway {
         PaymentLink paymentLink = PaymentLink.create(linkParams);
 
         // Print the payment link URL
-
+        System.out.println(paymentLink.toString());
+        System.out.println(paymentLink.getMetadata());
 
         return paymentLink.getUrl();
     }
