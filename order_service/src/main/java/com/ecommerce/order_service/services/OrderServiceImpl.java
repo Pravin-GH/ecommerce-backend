@@ -183,7 +183,8 @@ public class OrderServiceImpl implements OrderService {
             
             String paymentUrl = ApplicationConfig.PAYMENT_SERVICE_URL;
             InitiatePaymentResDto paymentResponse = restTemplate.postForObject(
-                paymentUrl + "/initiate", 
+//                "http://" + paymentUrl + "/initiate",
+                    "http://payment-service/payment/initiate",
                 paymentRequest,
                 InitiatePaymentResDto.class
             );

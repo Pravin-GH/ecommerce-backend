@@ -1,4 +1,4 @@
-package com.ecommerce.order_service.exception;
+package com.ecommerce.order_service.configs;
 
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
 import com.ecommerce.order_service.exceptions.OrderNotFoundException;

@@ -30,7 +30,7 @@ public class CreateOrderReqDto {
     private List<@Valid OrderItemReqDto> items;
     
     @NotNull(message = "Billing address is required")
-    private OrderAddress billingAddress;
+    private  OrderAddress billingAddress;
     
     @NotNull(message = "Shipping address is required")
     private OrderAddress shippingAddress;
@@ -40,7 +40,7 @@ public class CreateOrderReqDto {
     
     private String promoCode;
     private String notes;
-    
+
     @Data
     public static class OrderItemReqDto extends com.ecommerce.order_service.dtos.OrderItemReqDto {
         // This extends the standalone DTO for backward compatibility
