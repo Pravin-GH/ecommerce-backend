@@ -18,9 +18,8 @@ import java.util.Optional;
 @Service
 public class UserServiceImpl implements UserService {
     private final SecurityService securityService;
-    UserRepository userRepository;
-    RoleService roleService;
-    SecurityService securityRepository;
+    private final UserRepository userRepository;
+    private final RoleService roleService;
 
     public UserServiceImpl(UserRepository userRepository, RoleService roleService, SecurityService securityService) {
         this.userRepository = userRepository;
@@ -29,17 +28,11 @@ public class UserServiceImpl implements UserService {
     }
 
     public User signUp(User user) throws UserAlreadyExistsException, InvalidUserDetailsException, InvalidRoleDetailsException {
-//        user.getRoles().forEach(role -> roleService.createRole(role))
         Role role = roleService.getRoleByRoleName(String.valueOf(SignUpRoles.CUSTOMER));
         user.setRoles(List.of(role));
 
-//        validateCreateUser(user);
-//        List<Role> finalRoles = getRoleDetails(user, ApplicationConfig.createRoleWithNewUser);
-//        user.setRoles(finalRoles);
-
         return createUser(user);
     }
-
 
     @Override
     public User createUser(User user) throws UserAlreadyExistsException, InvalidUserDetailsException, InvalidRoleDetailsException {
@@ -82,40 +75,29 @@ public class UserServiceImpl implements UserService {
 
         if(user.getFirstName() != null) existingUser.setFirstName(user.getFirstName());
         if(user.getLastName() != null) existingUser.setLastName(user.getLastName());
-        if(user.getAddress() != null) existingUser.setAddress(user.getAddress());
-        if(user.getCity() != null) existingUser.setCity(user.getCity());
-        if(user.getState() != null) existingUser.setState(user.getState());
         if(user.getPhone() != null) existingUser.setPhone(user.getPhone());
-        if(user.getZipCode() != null) existingUser.setZipCode(user.getZipCode());
 
-// Email act as unique username - for future design if allowed to change to another unique email (considering
-// history and activities are mapped to id & not lost with change of email)
-//        if(user.getEmail() != null) existingUser.setEmail(user.getEmail());
-
-//TODO: Only to be updated by admin
         List<Role> finalRoles = getRoleDetails(user, ApplicationConfig.createRoleWithUpdateReplaceUser);
-        existingUser.setRoles(user.getRoles());
-
+        existingUser.setRoles(finalRoles);
 
         return userRepository.save(existingUser);
-//        return userRepository.save(validateUpdateReplaceUserAndRoles(id, user));
     }
 
-
-//TODO: Only by admin?
     @Override
     public User replaceUser(Long id, User user) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
         User existingUser = validateUpdateReplaceUserAndRoles(id, user);
 
+        // Replace updatable fields
+        existingUser.setFirstName(user.getFirstName());
+        existingUser.setLastName(user.getLastName());
+        existingUser.setPhone(user.getPhone());
+
         List<Role> finalRoles = getRoleDetails(user, ApplicationConfig.createRoleWithUpdateReplaceUser);
-        user.setRoles(user.getRoles());
+        existingUser.setRoles(finalRoles);
 
-        user = userRepository.save(user);
-
-        return user;
+        return userRepository.save(existingUser);
     }
 
-//Only by admin
     @Override
     public User deactivateUser(Long id, User user) throws UserNotFoundException, InvalidUserDetailsException {
 
@@ -130,7 +112,6 @@ public class UserServiceImpl implements UserService {
         return userRepository.save(userOptional.get());
     }
 
-//Only by admin
     @Override
     public User reactivateUser(Long id, User user) throws UserNotFoundException, InvalidUserDetailsException {
         if(id == null || !id.equals(user.getId()))
@@ -144,7 +125,6 @@ public class UserServiceImpl implements UserService {
         return userRepository.save(userOptional.get());
     }
 
-//Add roles ON TOP of existing roles
     @Override
     public User assignRoles(Long id, User user, List<Role> roles) throws UserNotFoundException, InvalidRoleDetailsException, InvalidUserDetailsException {
 
@@ -158,11 +138,10 @@ public class UserServiceImpl implements UserService {
         for(Role role : finalRoles) {
             if(!existingRoles.contains(role)) existingRoles.add(role);
         }
-
-        return userRepository.save(user);
+        existingUser.setRoles(existingRoles);
+        return userRepository.save(existingUser);
     }
 
-//Updates with roles shared in user
     @Override
     public User updateRoles(Long id, User user) throws UserNotFoundException, InvalidRoleDetailsException, InvalidUserDetailsException {
 //TODO: Only by admin - add check
@@ -175,10 +154,9 @@ public class UserServiceImpl implements UserService {
 //        existingRoles.removeIf(role -> !finalRoles.contains(role));
 
         existingUser.setRoles(finalRoles);
-        return userRepository.save(user);
+        return userRepository.save(existingUser);
     }
 
-//Only by admin - removed explicitly specified roles, as add/update role can be used to add new and remove existing
     @Override
     public User removeRoles(Long id, User user, List<Role> roles) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
 //TODO: Only by admin - add check
@@ -198,8 +176,13 @@ public class UserServiceImpl implements UserService {
         if(errorMessage != null && !errorMessage.isEmpty()) {
             throw new InvalidUserDetailsException(errorMessage);
         }
-        errorMessage = user.getRoles().stream().map(Role::validateUpdateReplaceRole).reduce((a, b) -> a + "<br>" + b).orElse(null);
-
+        if (user.getRoles() == null || user.getRoles().isEmpty()) {
+            throw new InvalidRoleDetailsException("Roles cannot be empty.");
+        }
+        errorMessage = user.getRoles().stream()
+                .map(Role::validateUpdateReplaceRole)
+                .reduce((a, b) -> a + "<br>" + b)
+                .orElse(null);
         if(errorMessage != null && !errorMessage.isEmpty()) throw new InvalidRoleDetailsException(errorMessage);
     }
 
@@ -212,8 +195,7 @@ public class UserServiceImpl implements UserService {
         return userOptional.get();
     }
 
-    private void validateUpdateReplaceUser(Long id,User user) throws InvalidUserDetailsException,
-            InvalidRoleDetailsException {
+    private void validateUpdateReplaceUser(Long id,User user) throws InvalidUserDetailsException, InvalidRoleDetailsException {
         String errorMessage = user.validateUpdateReplaceUser();
         if(errorMessage != null && !errorMessage.isEmpty()) throw new InvalidUserDetailsException(errorMessage);
 

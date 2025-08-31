@@ -5,7 +5,7 @@ import lombok.Setter;
 
 @Setter
 @Getter
-public class LoginReqDto {
+public class SignInReqDto {
     private String email;
     private String password;
     private RoleReqDto role;

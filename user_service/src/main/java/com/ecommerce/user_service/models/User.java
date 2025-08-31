@@ -24,10 +24,10 @@ public class User extends BaseModel {
     private String lastName;
 
 //For future use
-    private String Address;
-    private String City;
-    private String State;
-    private String ZipCode;
+//    private String Address;
+//    private String City;
+//    private String State;
+//    private String ZipCode;
 
     @Column(nullable = false)
     private String Phone;
@@ -56,6 +56,11 @@ public class User extends BaseModel {
     )
     @JsonIgnoreProperties({"users", "hibernateLazyInitializer", "handler"}) // Prevent infinite recursion
     private List<Role> roles = new ArrayList<>();
+
+    // Changed: single address per user. Inverse side of 1:1; owned by UserAddress.user via FK user_id
+    @OneToOne(mappedBy = "user", cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, fetch = FetchType.LAZY, orphanRemoval = true)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private UserAddress address;
 
     public String validateCreateUser() {
         StringBuilder errors = new StringBuilder();
@@ -127,20 +132,16 @@ public class User extends BaseModel {
         user.Phone = signUpUserDto.getPhone();
         user.email = signUpUserDto.getEmail();
         user.password = signUpUserDto.getPassword();
-//        user.roles = userReqDto.getRoles().stream().map(Role::fromDto).toList();
         Role role = new Role();
-        role.setRoleName(signUpUserDto.getRoleName());
+        role.setRoleName(SignUpRoles.CUSTOMER.getRole());
         user.roles = List.of(role);
 
-        user.Address = signUpUserDto.getAddress();
-        user.City = signUpUserDto.getCity();
-        user.State = signUpUserDto.getState();
-        user.ZipCode = signUpUserDto.getZipCode();
-        user.profession = signUpUserDto.getProfession();
+        // Removed legacy string address fields. If needed, build a UserAddress here
+        // from signUpUserDto and add to user.addresses.
 
+        user.profession = signUpUserDto.getProfession();
         return user;
     }
-
 
     public UserResDto toDto() {
         UserResDto userResDto = new UserResDto();
@@ -172,13 +173,20 @@ public class User extends BaseModel {
             userResDto.setRoles(Collections.emptyList());
         }
 
+        // Single AddressDto mapping
+        if (this.address != null) {
+            userResDto.setAddress(AddressDto.fromEntity(this.address));
+        } else {
+            userResDto.setAddress(null);
+        }
 
-        userResDto.setAddress(this.Address);
-        userResDto.setCity(this.City);
-        userResDto.setState(this.State);
-        userResDto.setZipCode(this.ZipCode);
         userResDto.setProfession(this.profession);
-
         return userResDto;
+    }
+
+    // Minimal helpers for safe display (reuse approach from UserAddress)
+    private String safeName(Object o) {
+        try { return (String) o.getClass().getMethod("getName").invoke(o); }
+        catch (Exception ignore) { return null; }
     }
 }

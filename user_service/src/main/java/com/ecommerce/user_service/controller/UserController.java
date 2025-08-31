@@ -35,8 +35,8 @@ public class UserController {
     }
 
     @PostMapping({"/login/", "/login"})
-    public ResponseEntity<SessionDto> login(@RequestBody LoginReqDto loginReqDto) throws UserNotFoundException, InvalidCredentialsException {
-        UserSession userSession = userService.login(loginReqDto.getEmail(), loginReqDto.getPassword());
+    public ResponseEntity<SessionDto> login(@RequestBody SignInReqDto signInReqDto) throws UserNotFoundException, InvalidCredentialsException {
+        UserSession userSession = userService.login(signInReqDto.getEmail(), signInReqDto.getPassword());
 
         return ResponseEntity.ok(userSession.toLoginResDto());
     }
