@@ -5,7 +5,9 @@ import com.ecommerce.user_service.exceptions.*;
 import com.ecommerce.user_service.models.User;
 import com.ecommerce.user_service.models.UserSession;
 import com.ecommerce.user_service.services.UserService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,12 +20,14 @@ public class UserController {
         this.userService = userService;
     }
 
+    @Transactional
     @PostMapping({"/signup/", "/signup"})
-    public ResponseEntity<UserResDto> signUp(@RequestBody SignUpUserDto signUpUserDto) throws UserNotFoundException,
+    public ResponseEntity<UserResDto> signUp(@RequestBody @Valid SignUpUserDto signUpUserDto) throws UserNotFoundException,
             InvalidUserDetailsException, UserAlreadyExistsException, InvalidRoleDetailsException {
-        User user = User.fromDto(signUpUserDto);
+        // Build user + linked address using mapper
+        User user = SignUpUserDto.toEntity(signUpUserDto);
+        // Persist (cascade from user -> address will insert into user_addresses)
         User savedUser = userService.signUp(user);
-
         return ResponseEntity.ok(savedUser.toDto());
     }
 

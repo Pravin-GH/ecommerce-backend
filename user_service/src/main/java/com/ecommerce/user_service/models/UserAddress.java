@@ -5,6 +5,7 @@ import com.ecommerce.user_service.models.ref_model.City;
 import com.ecommerce.user_service.models.ref_model.Country;
 import com.ecommerce.user_service.models.ref_model.PinCode;
 import com.ecommerce.user_service.models.ref_model.State;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,6 +14,8 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -20,13 +23,12 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 
-//@Embeddable
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@Entity(name = "order_addresses")
+@Entity
 @Table(name = "user_addresses")
 public class UserAddress extends BaseModel {
 
@@ -84,8 +86,16 @@ public class UserAddress extends BaseModel {
 
     // New: owning side of 1:1 relation to User; FK user_id is in user_addresses
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", unique = true)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    @JsonIgnore
     private User user;
+
+    public void setUser(User user) {
+        this.user = user;
+        if (user != null && user.getAddress() != this) {
+            user.setAddress(this);
+        }
+    }
 
     public String toFormattedString() {
         final String line2Str = (line2 != null && !line2.isBlank()) ? line2 : "";
@@ -142,5 +152,17 @@ public class UserAddress extends BaseModel {
                state != null &&
                pinCode != null &&
                country != null;
+    }
+
+    // Ensure link and defaults even if setters were bypassed by a mapper/builder
+    @PrePersist
+    @PreUpdate
+    private void syncUserLinkAndDefaults() {
+        if (this.user != null && this.user.getAddress() != this) this.user.setAddress(this);
+        if (this.addressType == null) this.addressType = AddressType.BOTH;
+        // Validate mandatory relations to avoid silent misses
+        if (this.city == null || this.state == null || this.country == null || this.pinCode == null) {
+            throw new IllegalStateException("UserAddress is missing required relations (city/state/country/pinCode)");
+        }
     }
 }

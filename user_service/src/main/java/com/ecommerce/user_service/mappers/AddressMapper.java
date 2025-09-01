@@ -47,6 +47,7 @@ public final class AddressMapper {
 
         UserAddress userAddress = new UserAddress();
         // map basic fields
+        userAddress.setId(addressDto.getId());
         userAddress.setName(addressDto.getName());
         userAddress.setPhone(addressDto.getPhone());
         userAddress.setLine1(addressDto.getLine1());
@@ -86,17 +87,25 @@ public final class AddressMapper {
         return userAddress;
     }
 
-    // Create-only mapping from CreateAddressDto -> UserAddress (relation IDs only)
+    // CreateAddressDto -> UserAddress
     public static UserAddress toEntity(CreateAddressDto createAddressDto) {
         if (createAddressDto == null) return null;
         UserAddress userAddress = new UserAddress();
+        // DO NOT set id for new entities; leave null so Hibernate inserts it
+
         userAddress.setName(createAddressDto.getName());
         userAddress.setPhone(createAddressDto.getPhone());
         userAddress.setLine1(createAddressDto.getLine1());
         userAddress.setLine2(createAddressDto.getLine2());
         userAddress.setLandmark(createAddressDto.getLandmark());
-        if (createAddressDto.getAddressType() != null) {
-            userAddress.setAddressType(AddressType.valueOf(createAddressDto.getAddressType()));
+        if (createAddressDto.getAddressType() != null && !createAddressDto.getAddressType().isBlank()) {
+            try {
+                userAddress.setAddressType(AddressType.valueOf(createAddressDto.getAddressType().toUpperCase()));
+            } catch (IllegalArgumentException ex) {
+                userAddress.setAddressType(AddressType.BOTH);
+            }
+        } else {
+            userAddress.setAddressType(AddressType.BOTH);
         }
 
         if (createAddressDto.getCountryId() != null) {

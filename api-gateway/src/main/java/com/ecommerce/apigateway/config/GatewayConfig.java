@@ -32,7 +32,7 @@ public class GatewayConfig {
                                     .uri("lb://PRODUCT-SERVICE")
             )
             .route("user-service-route", r ->
-                r.path("/users/**", "/USERS/**")
+                r.path("/user/**", "/USER/**")
 //                 .filters(f -> f.rewritePath("/api/users/(?<segment>.*)", "/${segment}"))
                  .uri("lb://USER-SERVICE")
             )

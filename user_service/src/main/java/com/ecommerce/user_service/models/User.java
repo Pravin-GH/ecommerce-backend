@@ -1,6 +1,12 @@
 package com.ecommerce.user_service.models;
 
 import com.ecommerce.user_service.dtos.*;
+import com.ecommerce.user_service.mappers.AddressMapper;
+import com.ecommerce.user_service.models.ref_model.AddressType;
+import com.ecommerce.user_service.models.ref_model.City;
+import com.ecommerce.user_service.models.ref_model.Country;
+import com.ecommerce.user_service.models.ref_model.PinCode;
+import com.ecommerce.user_service.models.ref_model.State;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
@@ -58,7 +64,7 @@ public class User extends BaseModel {
     private List<Role> roles = new ArrayList<>();
 
     // Changed: single address per user. Inverse side of 1:1; owned by UserAddress.user via FK user_id
-    @OneToOne(mappedBy = "user", cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REMOVE}, fetch = FetchType.LAZY, orphanRemoval = true)
+    @OneToOne(mappedBy = "user", cascade = {CascadeType.ALL}, fetch = FetchType.LAZY, orphanRemoval = true)
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private UserAddress address;
 
@@ -134,10 +140,27 @@ public class User extends BaseModel {
         user.password = signUpUserDto.getPassword();
         Role role = new Role();
         role.setRoleName(SignUpRoles.CUSTOMER.getRole());
-        user.roles = List.of(role);
+        user.roles = new java.util.ArrayList<>(java.util.List.of(role)); // ensure mutable for JPA
 
-        // Removed legacy string address fields. If needed, build a UserAddress here
-        // from signUpUserDto and add to user.addresses.
+        // Build and attach address from CreateAddressDto (if present)
+        CreateAddressDto createAddrDto = signUpUserDto.getCreateAddress();
+        if (createAddrDto != null) {
+            UserAddress addr = AddressMapper.toEntity(createAddrDto);
+            // Fill safe fallbacks
+            if (addr.getName() == null || addr.getName().isBlank()) {
+                String fullName = ((user.firstName != null ? user.firstName : "") + " " + (user.lastName != null ? user.lastName : "")).trim();
+                addr.setName(fullName);
+            }
+            if (addr.getPhone() == null || addr.getPhone().isBlank()) {
+                addr.setPhone(user.Phone);
+            }
+            if (addr.getAddressType() == null) {
+                addr.setAddressType(AddressType.BOTH);
+            }
+            // Link both sides
+            addr.setUser(user);     // owning side
+            user.setAddress(addr);  // inverse side
+        }
 
         user.profession = signUpUserDto.getProfession();
         return user;
@@ -182,6 +205,22 @@ public class User extends BaseModel {
 
         userResDto.setProfession(this.profession);
         return userResDto;
+    }
+
+    // Bi-directional helper to keep both sides in sync
+    public void setAddress(UserAddress address) {
+        this.address = address;
+        if (address != null && address.getUser() != this) {
+            address.setUser(this);
+        }
+    }
+
+    @PrePersist
+    @PreUpdate
+    private void syncAddressLink() {
+        if (this.address != null && this.address.getUser() != this) {
+            this.address.setUser(this);
+        }
     }
 
     // Minimal helpers for safe display (reuse approach from UserAddress)

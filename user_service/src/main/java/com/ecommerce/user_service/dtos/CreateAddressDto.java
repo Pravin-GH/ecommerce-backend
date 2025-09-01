@@ -1,5 +1,7 @@
 package com.ecommerce.user_service.dtos;
 
+import com.ecommerce.user_service.mappers.AddressMapper;
+import com.ecommerce.user_service.models.UserAddress;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -7,46 +9,49 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
-/**
- * Create-only Address DTO.
- * Uses relation IDs (countryId/stateId/cityId/pinCodeId) as per ref_model entities.
- */
 @Getter
 @Setter
 public class CreateAddressDto {
+
+    public static UserAddress toEntity(CreateAddressDto dto) {
+        return AddressMapper.toEntity(dto);
+    }
+
     @NotBlank
     @Size(max = 100)
     private String name;
 
     @NotBlank
     @Size(max = 20)
-    @Pattern(regexp = "^[+]*[(]?[0-9]{1,4}[)]?[-\\s./0-9]*$")
+    @Pattern(regexp = "^[+]*[(]?[0-9]{1,4}[)]?[-\\s./0-9]*$",
+            message = "phone must contain 7-20 digits and may include + - ( ) spaces")
     private String phone;
 
-    @NotBlank
-    @Size(max = 255)
+    @NotBlank(message = "line1 is required")
+    @Size(max = 255, message = "line1 max length is 255")
     private String line1;
 
-    @Size(max = 255)
+    @Size(max = 255, message = "line2 max length is 255")
     private String line2;
 
-    @Size(max = 255)
+    @Size(max = 255, message = "landmark max length is 255")
     private String landmark;
 
     // Enum name expected (e.g., "HOME", "OFFICE"). Converted server-side.
-    @NotBlank
+    @NotBlank(message = "addressType is required")
+    @Size(max = 32, message = "addressType max length is 32")
     private String addressType;
 
     // Relation IDs aligned with entities
-    @NotNull
+    @NotNull(message = "countryId is required")
     private Long countryId;
 
-    @NotNull
+    @NotNull(message = "stateId is required")
     private Long stateId;
 
-    @NotNull
+    @NotNull(message = "cityId is required")
     private Long cityId;
 
-    @NotNull
+    @NotNull(message = "pinCodeId is required")
     private Long pinCodeId;
 }

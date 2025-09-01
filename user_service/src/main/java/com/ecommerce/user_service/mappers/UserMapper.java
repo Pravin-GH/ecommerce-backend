@@ -1,9 +1,6 @@
 package com.ecommerce.user_service.mappers;
 
-import com.ecommerce.user_service.dtos.AddressDto;
-import com.ecommerce.user_service.dtos.RoleResDto;
-import com.ecommerce.user_service.dtos.SignUpUserDto;
-import com.ecommerce.user_service.dtos.UserResDto;
+import com.ecommerce.user_service.dtos.*;
 import com.ecommerce.user_service.models.Role;
 import com.ecommerce.user_service.models.User;
 import com.ecommerce.user_service.models.UserAddress;
@@ -89,23 +86,17 @@ public final class UserMapper {
         user.setLastName(dto.getLastName());
         user.setPhone(dto.getPhone());
         user.setEmail(dto.getEmail());
-        user.setPassword(dto.getPassword()); // handle encoding in service
+        user.setPassword(dto.getPassword());
         user.setProfession(dto.getProfession());
 
-        AddressDto addrDto = dto.getAddress();
+        CreateAddressDto addrDto = dto.getCreateAddress();
         if (addrDto != null) {
             UserAddress address = AddressMapper.toEntity(addrDto);
             if (address != null) {
-                // If you model OneToOne (recommended):
-                address.setUser(user);     // keep back-ref consistent
-                user.setAddress(address);  // single primary address
-
-                // If your model is OneToMany instead, use this instead:
-                // user.setAddresses(List.of(address));
-                // address.setUser(user);
+                address.setUser(user);
+                user.setAddress(address);
             }
         }
-
         return user;
     }
 

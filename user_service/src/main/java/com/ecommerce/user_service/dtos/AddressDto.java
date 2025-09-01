@@ -25,9 +25,11 @@ public class AddressDto {
 
     private Long id;
 
+    @NotBlank
     @Size(max = 100, message = "name max length is 100")
     private String name;
 
+    @NotBlank
     @Size(max = 20, message = "phone max length is 20")
     @Pattern(regexp = "^[0-9+\\-()\\s]{7,20}$",
              message = "phone must contain 7-20 digits and may include + - ( ) spaces")

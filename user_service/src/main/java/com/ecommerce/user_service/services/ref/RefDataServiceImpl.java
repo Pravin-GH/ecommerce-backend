@@ -16,9 +16,7 @@ import com.ecommerce.user_service.repositories.ref.StateRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -69,10 +67,23 @@ public class RefDataServiceImpl implements RefDataService {
 
     @Override
     public List<RefCityWithPinDto> getCitiesByStateId(Long stateId) {
-        // Property is 'cityName', not 'name'
-        return cityRepository.findByStateIdOrderByCityNameAsc(stateId).stream()
-                .map(this::toCityWithPin)
-                .collect(Collectors.toList());
+        // Fetch rows and aggregate pins per city
+        var rows = cityRepository.findCityAndPinsByStateId(stateId);
+        Map<Long, RefCityWithPinDto> byCity = new LinkedHashMap<>();
+        rows.forEach(r -> {
+            RefCityWithPinDto dto = byCity.computeIfAbsent(r.getCityId(), id -> {
+                RefCityWithPinDto c = new RefCityWithPinDto();
+                c.setId(id);
+                c.setName(r.getCityName());
+                c.setPins(new ArrayList<>());
+                return c;
+            });
+            if (r.getPinId() != null && r.getPinCode() != null) {
+                dto.getPins().add(new RefCityWithPinDto.RefPinDto(r.getPinId(), r.getPinCode()));
+            }
+        });
+        // Ensure cities without pins are still returned (if repository returns at least one row with null pin)
+        return new ArrayList<>(byCity.values());
     }
 
     @Override
@@ -124,19 +135,5 @@ public class RefDataServiceImpl implements RefDataService {
                 .min(Comparator.comparing(State::getStateName))
                 .map(State::getId)
                 .orElse(null);
-    }
-
-    private RefCityWithPinDto toCityWithPin(City city) {
-        Long pinId = null;
-        String pinCode = null;
-        // Pick the first available pin code as default if present
-        if (city.getPinCodes() != null && !city.getPinCodes().isEmpty()) {
-            PinCode pin = city.getPinCodes().get(0);
-            if (pin != null) {
-                pinId = pin.getId();
-                pinCode = pin.getCode();
-            }
-        }
-        return new RefCityWithPinDto(city.getId(), city.getCityName(), pinId, pinCode);
     }
 }

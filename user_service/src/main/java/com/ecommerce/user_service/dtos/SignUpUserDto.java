@@ -1,5 +1,7 @@
 package com.ecommerce.user_service.dtos;
 
+import com.ecommerce.user_service.mappers.UserMapper;
+import com.ecommerce.user_service.models.User;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -24,9 +26,11 @@ import lombok.Setter;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class SignUpUserDto {
 
-    /**
-     * For a create (signup) request, id must not be provided by clients.
-     */
+    public static User toEntity(SignUpUserDto signUpUserDto) {
+        return UserMapper.fromSignUpDto(signUpUserDto);
+    }
+
+
     @Size(max = 32, message = "title max length is 32")
     private String title;
 
@@ -37,10 +41,6 @@ public class SignUpUserDto {
     @Size(max = 100, message = "lastName max length is 100")
     private String lastName;
 
-    /**
-     * Normalized to 'phone' for Java conventions.
-     * Accept both 'phone' and legacy 'Phone' from clients.
-     */
     @JsonAlias({"Phone"})
     @Size(max = 20, message = "phone max length is 20")
     @Pattern(regexp = "^[0-9+\\-()\\s]{7,20}$",
@@ -64,10 +64,8 @@ public class SignUpUserDto {
     @Size(max = 100, message = "profession max length is 100")
     private String profession;
 
-    /**
-     * Address for signup. Validates nested fields.
-     * Mapped to User/UserAddress in a mapper (e.g., UserMapper.fromSignUpDto).
-     */
     @Valid
-    private AddressDto address;
+    @JsonProperty("createAddress")
+    @JsonAlias({ "address", "Address", "create_address", "createaddress" })
+    private CreateAddressDto createAddress;
 }
