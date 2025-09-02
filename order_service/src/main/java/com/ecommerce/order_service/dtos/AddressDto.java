@@ -21,6 +21,7 @@ public class AddressDto {
     private String zip;
     private String country;
     private String landmark;
+    private Long userId;
     private AddressType addressType;
 }
 

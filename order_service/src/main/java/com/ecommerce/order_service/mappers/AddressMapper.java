@@ -24,6 +24,7 @@ public final class AddressMapper {
                 .zip(entity.getZip())
                 .country(entity.getCountry())
                 .landmark(entity.getLandmark())
+                .userId(entity.getUserId())
                 .addressType(entity.getAddressType())
                 .build();
     }
@@ -41,6 +42,7 @@ public final class AddressMapper {
         entity.setZip(dto.getZip());
         entity.setCountry(dto.getCountry());
         entity.setLandmark(dto.getLandmark());
+        entity.setUserId(dto.getUserId());
         entity.setAddressType(dto.getAddressType());
         return entity;
     }

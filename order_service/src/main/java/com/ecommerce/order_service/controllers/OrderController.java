@@ -4,12 +4,11 @@ import com.ecommerce.order_service.dtos.*;
 import com.ecommerce.order_service.exceptions.InvalidDetailsException;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
 import com.ecommerce.order_service.exceptions.OrderNotFoundException;
+import com.ecommerce.order_service.mappers.AddressMapper;
+import com.ecommerce.order_service.models.OrderAddress;
 import com.ecommerce.order_service.models.OrderItem;
 import com.ecommerce.order_service.models.OrderStatus;
 import com.ecommerce.order_service.services.OrderService;
-//import io.swagger.v3.oas.annotations.Operation;
-//import io.swagger.v3.oas.annotations.responses.ApiResponse;
-//import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -145,4 +145,23 @@ public class OrderController {
         return orderService.getOrderReplacements(orderId);
     }
 
+
+    @GetMapping("/addr/{userId}")
+    public List<AddressDto> getUserAddresses(@PathVariable Long userId) throws InvalidDetailsException {
+        log.info("Fetching address for user ID: {}", userId);
+//        final Long uid;
+//        try {
+//            uid = Long.valueOf(userId);
+//        } catch (NumberFormatException ex) {
+//            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid userId: " + userId);
+//        }
+        List<OrderAddress> orderAddress = orderService.getUserAddresses(userId);
+        if (orderAddress == null){
+//            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No address found for user " + userId);
+            return List.of();
+        }
+        return orderAddress.stream()
+                .map(AddressMapper::toDto)
+                .toList();
+    }
 }

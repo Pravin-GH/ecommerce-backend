@@ -3,6 +3,7 @@ package com.ecommerce.order_service.services;
 import com.ecommerce.order_service.dtos.*;
 import com.ecommerce.order_service.exceptions.InvalidDetailsException;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
+import com.ecommerce.order_service.models.OrderAddress;
 import com.ecommerce.order_service.models.OrderItem;
 import com.ecommerce.order_service.models.OrderStatus;
 import org.springframework.data.domain.Page;
@@ -28,7 +29,7 @@ public interface OrderService {
     List<OrderItem> getOrderReplacements(Long orderId);
     OrderResDto getOrderByNumber(String orderNumber) throws InvalidOrderDetailsException;
     Page<OrderResDto> getUserOrders(String userId, int page, int size) throws InvalidDetailsException;
-    
+
     default List<OrderResDto> getUserOrders(String userId) throws InvalidDetailsException {
         return getUserOrders(userId, 0, 10).getContent();
     }
@@ -40,4 +41,8 @@ public interface OrderService {
     PaymentStatusResDto getPaymentStatus(Long orderId) throws InvalidOrderDetailsException;
 
     void updatePaymentStatus(PaymentStatusReqDto paymentStatusReqDto) throws InvalidOrderDetailsException;
+
+    OrderAddress getLatestAddressByUserId(Long userId) throws InvalidDetailsException;
+    List<OrderAddress> getUserAddresses(Long userId) throws InvalidDetailsException;
+
 }

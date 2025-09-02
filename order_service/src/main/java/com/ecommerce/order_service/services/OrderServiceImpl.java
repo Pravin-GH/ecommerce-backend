@@ -7,6 +7,7 @@ import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
 import com.ecommerce.order_service.exceptions.OrderNotFoundException;
 import com.ecommerce.order_service.mappers.OrderMapper;
 import com.ecommerce.order_service.models.*;
+import com.ecommerce.order_service.repositories.OrderAddressRepository;
 import com.ecommerce.order_service.repositories.OrderItemRepository;
 import com.ecommerce.order_service.repositories.OrderSummaryRepository;
 import com.ecommerce.order_service.utils.OrderCalculator;
@@ -38,17 +39,20 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderSummaryRepository orderSummaryRepository;
     private final OrderItemRepository orderItemRepository;
+    private final OrderAddressRepository orderAddressRepository;
     private final OrderCalculator orderCalculator;
     private final OrderMapper orderMapper;
     private RestTemplate restTemplate;
 
     @Autowired
     public OrderServiceImpl(OrderSummaryRepository orderSummaryRepository, OrderItemRepository orderItemRepository,
-                            OrderCalculator orderCalculator, OrderMapper orderMapper, RestTemplate restTemplate) {
+                            OrderCalculator orderCalculator, OrderMapper orderMapper,
+                            OrderAddressRepository orderAddressRepository, RestTemplate restTemplate) {
         this.orderSummaryRepository = orderSummaryRepository;
         this.orderItemRepository = orderItemRepository;
         this.orderCalculator = orderCalculator;
         this.orderMapper = orderMapper;
+        this.orderAddressRepository = orderAddressRepository;
         this.restTemplate = restTemplate;
     }
 
@@ -877,7 +881,35 @@ public class OrderServiceImpl implements OrderService {
                 });
     }
 
-    private OrderItem createOrderItem(CreateOrderReqDto.OrderItemReqDto itemDto, OrderSummary order) {
+    @Override
+    public OrderAddress getLatestAddressByUserId(Long userId) throws InvalidDetailsException {
+        return orderAddressRepository.findFirstByUserIdOrderByUpdatedAtDesc(userId)
+//                .map(address -> {
+//                    // Prefer existing mapper on DTO if present
+//                    try {
+//                        return AddressDto.fromEntity(address);
+//                    } catch (Throwable ignored) {
+//                        // Minimal manual mapping as fallback (adjust fields if your AddressDto differs)
+//                        AddressDto dto = new AddressDto();
+//                        dto.setId(address.getId());
+//                        dto.setName(address.getName());
+//                        dto.setPhone(address.getPhone());
+//                        dto.setLine1(address.getLine1());
+//                        dto.setLine2(address.getLine2());
+//                        dto.setLandmark(address.getLandmark());
+//                        // If OrderAddress holds refs/ids, set them here similarly
+//                        return dto;
+//                    }
+//                })
+                .orElse(null);
+    }
+
+    @Override
+    public List<OrderAddress> getUserAddresses(Long userId) throws InvalidDetailsException {
+        return orderAddressRepository.findByUserIdOrderByUpdatedAtDesc(userId);
+    }
+
+    public OrderItem createOrderItem(CreateOrderReqDto.OrderItemReqDto itemDto, OrderSummary order) {
         OrderItem item = new OrderItem();
         item.setOrderSummary(order);
         item.setProductId(itemDto.getProductId());
@@ -903,5 +935,6 @@ public class OrderServiceImpl implements OrderService {
         
         return item;
     }
+
 
 }

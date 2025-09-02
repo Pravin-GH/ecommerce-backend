@@ -61,6 +61,9 @@ public class OrderAddress extends BaseModel {
         @Size(max = 255, message = "Landmark must be less than 255 characters")
     private String landmark;
 
+        @Column(nullable = false)
+    private Long userId;
+
         @Column(length = 20)
         @Enumerated(EnumType.STRING)
     private AddressType addressType;
