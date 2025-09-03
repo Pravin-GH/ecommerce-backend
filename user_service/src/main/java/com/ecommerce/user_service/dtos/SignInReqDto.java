@@ -8,5 +8,5 @@ import lombok.Setter;
 public class SignInReqDto {
     private String email;
     private String password;
-    private RoleReqDto role;
+//    private RoleReqDto role;
 }

@@ -73,10 +73,34 @@ public final class UserMapper {
         return user;
     }
 
-    /**
-     * Build a new User from SignUpUserDto (no id expected).
-     * Note: hashing/encoding password should happen in service layer.
-     */
+    public static User toEntity(UserReqDto userDto) {
+        if (userDto == null) return null;
+        User user = new User();
+        user.setId(userDto.getId());
+        user.setTitle(userDto.getTitle());
+        user.setFirstName(userDto.getFirstName());
+        user.setLastName(userDto.getLastName());
+        user.setPhone(userDto.getPhone());
+        user.setEmail(userDto.getEmail());
+        user.setPassword(userDto.getPassword());
+        user.setProfession(userDto.getProfession());
+
+        Role role = new Role();
+        role.setId(userDto.getRole().getId());
+        role.setRoleName(userDto.getRole().getRoleName());
+        role.setRoleDescription(userDto.getRole().getRoleDescription());
+        role.setIsActive(userDto.getRole().getIsActive());
+        user.setRoles(List.of(role));
+
+        if (userDto.getAddress() != null) {
+            UserAddress userAddress = AddressMapper.toEntity(userDto.getAddress());
+            userAddress.setUser(user);
+            user.setAddress(userAddress);
+        }
+        return user;
+    }
+
+
     public static User fromSignUpDto(SignUpUserDto dto) {
         if (dto == null) return null;
 

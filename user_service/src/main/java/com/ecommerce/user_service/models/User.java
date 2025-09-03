@@ -120,12 +120,18 @@ public class User extends BaseModel {
 
     public static User fromDto(UserReqDto userReqDto) {
         User user = new User();
+        user.id = userReqDto.getId();
+        user.title = userReqDto.getTitle();
+        user.Phone = userReqDto.getPhone();
+
         user.firstName = userReqDto.getFirstName();
         user.lastName = userReqDto.getLastName();
         user.email = userReqDto.getEmail();
         user.password = userReqDto.getPassword();
 //        user.roles = userReqDto.getRoles().stream().map(Role::fromDto).toList();
         user.roles = List.of(Role.fromDto(userReqDto.getRole()));
+        user.profession = userReqDto.getProfession();
+        user.address = AddressMapper.toEntity(userReqDto.getAddress());
 
         return user;
     }

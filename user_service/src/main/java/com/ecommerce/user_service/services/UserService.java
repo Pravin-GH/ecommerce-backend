@@ -27,4 +27,7 @@ public interface UserService {
              InvalidRoleDetailsException;
 
 //     User softDeleteUser(User user) throws UserNotFoundException;
+
+        User getUserById(Long id) throws UserNotFoundException;
+        User getUserByEmail(String email) throws UserNotFoundException;
 }

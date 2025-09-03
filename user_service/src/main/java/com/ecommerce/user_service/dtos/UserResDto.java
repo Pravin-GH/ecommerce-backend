@@ -30,7 +30,9 @@ public class UserResDto {
         return UserMapper.toDto(user);
     }
 
-    public static User toEntity(UserResDto dto) {
+/*
+    public static User toEntity(UserReqDto dto) {
         return UserMapper.toEntity(dto);
     }
+*/
 }

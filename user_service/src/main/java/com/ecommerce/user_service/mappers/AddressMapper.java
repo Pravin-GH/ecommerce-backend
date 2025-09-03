@@ -25,15 +25,15 @@ public final class AddressMapper {
 
         if (userAddress.getCountry() != null) {
             addressDto.setCountryId(userAddress.getCountry().getId());
-            addressDto.setCountry(safeName(userAddress.getCountry()));
+            addressDto.setCountry(nameOf(userAddress.getCountry())); // FIX: resolve actual name
         }
         if (userAddress.getState() != null) {
             addressDto.setStateId(userAddress.getState().getId());
-            addressDto.setState(safeName(userAddress.getState()));
+            addressDto.setState(nameOf(userAddress.getState())); // FIX
         }
         if (userAddress.getCity() != null) {
             addressDto.setCityId(userAddress.getCity().getId());
-            addressDto.setCity(safeName(userAddress.getCity()));
+            addressDto.setCity(nameOf(userAddress.getCity())); // FIX
         }
         if (userAddress.getPinCode() != null) {
             addressDto.setPinCodeId(userAddress.getPinCode().getId());
@@ -56,24 +56,16 @@ public final class AddressMapper {
 
         // Relations: set by IDs only; display fields are ignored on write.
         if (addressDto.getCountryId() != null) {
-            Country c = new Country();
-            c.setId(addressDto.getCountryId());
-            userAddress.setCountry(c);
+            Country c = new Country(); c.setId(addressDto.getCountryId()); userAddress.setCountry(c);
         }
         if (addressDto.getStateId() != null) {
-            State s = new State();
-            s.setId(addressDto.getStateId());
-            userAddress.setState(s);
+            State s = new State(); s.setId(addressDto.getStateId()); userAddress.setState(s);
         }
         if (addressDto.getCityId() != null) {
-            City c = new City();
-            c.setId(addressDto.getCityId());
-            userAddress.setCity(c);
+            City c = new City(); c.setId(addressDto.getCityId()); userAddress.setCity(c);
         }
         if (addressDto.getPinCodeId() != null) {
-            PinCode p = new PinCode();
-            p.setId(addressDto.getPinCodeId());
-            userAddress.setPinCode(p);
+            PinCode p = new PinCode(); p.setId(addressDto.getPinCodeId()); userAddress.setPinCode(p);
         }
 
         // addressType: case-insensitive, null-safe
@@ -109,31 +101,32 @@ public final class AddressMapper {
         }
 
         if (createAddressDto.getCountryId() != null) {
-            Country country = new Country();
-            country.setId(createAddressDto.getCountryId());
-            userAddress.setCountry(country);
+            Country c = new Country(); c.setId(createAddressDto.getCountryId()); userAddress.setCountry(c);
         }
         if (createAddressDto.getStateId() != null) {
-            State state = new State();
-            state.setId(createAddressDto.getStateId());
-            userAddress.setState(state);
+            State s = new State(); s.setId(createAddressDto.getStateId()); userAddress.setState(s);
         }
         if (createAddressDto.getCityId() != null) {
-            City city = new City();
-            city.setId(createAddressDto.getCityId());
-            userAddress.setCity(city);
+            City c = new City(); c.setId(createAddressDto.getCityId()); userAddress.setCity(c);
         }
         if (createAddressDto.getPinCodeId() != null) {
-            PinCode pinCode = new PinCode();
-            pinCode.setId(createAddressDto.getPinCodeId());
-            userAddress.setPinCode(pinCode);
+            PinCode p = new PinCode(); p.setId(createAddressDto.getPinCodeId()); userAddress.setPinCode(p);
         }
         return userAddress;
     }
 
-    // Lightweight reflection-free name access used by address mapping
-    private static String safeName(Object object) {
-        try { return (String) object.getClass().getMethod("getName").invoke(object); }
-        catch (Exception ignore) { return null; }
+    // name resolver for ref models ONLY
+    private static String nameOf(Object ref) {
+        if (ref == null) return null;
+        try {
+            if (ref instanceof Country) return ((Country) ref).getCountryName();
+            if (ref instanceof State)   return ((State) ref).getStateName();
+            if (ref instanceof City)    return ((City) ref).getCityName();
+            // graceful fallback if a generic getName() exists
+            try { return (String) ref.getClass().getMethod("getName").invoke(ref); }
+            catch (NoSuchMethodException ignore) { return null; }
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

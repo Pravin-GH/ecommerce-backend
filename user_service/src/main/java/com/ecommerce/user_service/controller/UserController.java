@@ -2,6 +2,7 @@ package com.ecommerce.user_service.controller;
 
 import com.ecommerce.user_service.dtos.*;
 import com.ecommerce.user_service.exceptions.*;
+import com.ecommerce.user_service.mappers.UserMapper;
 import com.ecommerce.user_service.models.User;
 import com.ecommerce.user_service.models.UserSession;
 import com.ecommerce.user_service.services.UserService;
@@ -54,13 +55,16 @@ public class UserController {
 
     @PatchMapping ("/{id}")
     public ResponseEntity<UserResDto> updateUser(@PathVariable Long id, @RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
-        User user = userService.updateUser(id, User.fromDto(userReqDto));
+        System.out.println("Updating user with ID: " + userReqDto.toString());
+//        User user = userService.updateUser(id, User.fromDto(userReqDto));
+        User user = userService.updateUser(id, UserMapper.toEntity(userReqDto));
         return ResponseEntity.accepted().body(user.toDto());
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<UserResDto> replaceUser(@PathVariable Long id, @RequestBody UserReqDto userReqDto) throws UserNotFoundException, InvalidUserDetailsException, InvalidRoleDetailsException {
-        User user = userService.replaceUser(id, User.fromDto(userReqDto));
+        System.out.println("Received PUT request to replace user with ID: " + userReqDto.toString());
+        User user = userService.replaceUser(id, UserMapper.toEntity(userReqDto));
 
         return ResponseEntity.accepted().body(user.toDto());
     }
@@ -77,5 +81,18 @@ public class UserController {
         User user = userService.reactivateUser(id, User.fromDto(userReqDto));
 
         return ResponseEntity.accepted().body(user.toDto());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<UserResDto> getUserById(@PathVariable Long id) throws UserNotFoundException {
+        User user = userService.getUserById(id);
+        return ResponseEntity.ok(UserResDto.fromEntity(user));
+    }
+
+    // Best practice: use a path segment for unique lookups; allow dots in email
+    @GetMapping("/by-email/{email:.+}")
+    public ResponseEntity<UserResDto> getUserByEmail(@PathVariable("email") String email) throws UserNotFoundException {
+        User user = userService.getUserByEmail(email);
+        return ResponseEntity.ok(UserResDto.fromEntity(user));
     }
 }

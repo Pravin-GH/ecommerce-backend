@@ -71,4 +71,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query(value = "SELECT r.id as id, r.role_name as roleName, r.role_description as roleDescription, r.is_active as isActive FROM roles r INNER JOIN mtm_users_roles ur ON r.id = ur.role_id WHERE ur.user_id = :userId", nativeQuery = true)
     List<Tuple> findRolesByUserIdNative(@Param("userId") Long userId);
+
+    @Query("select distinct u from User u left join fetch u.roles where u.id = :id")
+    Optional<User> findByIdFetchRoles(@Param("id") Long id);
+
+    @Query("select distinct u from User u left join fetch u.roles where u.email = :email")
+    Optional<User> findByEmailFetchRoles(@Param("email") String email);
 }

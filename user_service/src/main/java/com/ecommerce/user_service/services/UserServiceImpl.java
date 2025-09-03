@@ -1,11 +1,18 @@
 package com.ecommerce.user_service.services;
 
 import com.ecommerce.user_service.configuration.ApplicationConfig;
+import com.ecommerce.user_service.dtos.AddressDto;
 import com.ecommerce.user_service.exceptions.*;
+import com.ecommerce.user_service.mappers.AddressMapper;
 import com.ecommerce.user_service.models.Role;
 import com.ecommerce.user_service.models.SignUpRoles;
 import com.ecommerce.user_service.models.User;
 import com.ecommerce.user_service.models.UserSession;
+import com.ecommerce.user_service.models.UserAddress;
+import com.ecommerce.user_service.models.ref_model.City;
+import com.ecommerce.user_service.models.ref_model.Country;
+import com.ecommerce.user_service.models.ref_model.PinCode;
+import com.ecommerce.user_service.models.ref_model.State;
 import com.ecommerce.user_service.repositories.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,6 +84,9 @@ public class UserServiceImpl implements UserService {
         if(user.getLastName() != null) existingUser.setLastName(user.getLastName());
         if(user.getPhone() != null) existingUser.setPhone(user.getPhone());
 
+        // Merge incoming address fields (PATCH semantics)
+        mergeAddress(existingUser, user.getAddress());
+
         List<Role> finalRoles = getRoleDetails(user, ApplicationConfig.createRoleWithUpdateReplaceUser);
         existingUser.setRoles(finalRoles);
 
@@ -91,6 +101,9 @@ public class UserServiceImpl implements UserService {
         existingUser.setFirstName(user.getFirstName());
         existingUser.setLastName(user.getLastName());
         existingUser.setPhone(user.getPhone());
+
+        // Replace address (behaves like merge but covers full replacement safely)
+        mergeAddress(existingUser, user.getAddress());
 
         List<Role> finalRoles = getRoleDetails(user, ApplicationConfig.createRoleWithUpdateReplaceUser);
         existingUser.setRoles(finalRoles);
@@ -170,6 +183,22 @@ public class UserServiceImpl implements UserService {
         return userRepository.save(existingUser);
     }
 
+    @Override
+    public User getUserById(Long id) throws UserNotFoundException {
+        if (id == null) throw new UserNotFoundException("User id cannot be null.");
+        // Fetch user with roles to avoid LazyInitializationException in controller/DTO conversion
+        return userRepository.findByIdFetchRoles(id)
+                .orElseThrow(() -> new UserNotFoundException("User with ID " + id + " not found."));
+    }
+
+    @Override
+    public User getUserByEmail(String email) throws UserNotFoundException {
+        if (email == null || email.isBlank()) throw new UserNotFoundException("Email cannot be empty.");
+        // Fetch user with roles to avoid LazyInitializationException in controller/DTO conversion
+        return userRepository.findByEmailFetchRoles(email)
+                .orElseThrow(() -> new UserNotFoundException("User with email " + email + " not found."));
+    }
+
     private void validateCreateUser(User user) throws InvalidUserDetailsException, InvalidRoleDetailsException {
         String errorMessage = user.validateCreateUser();
 
@@ -235,6 +264,45 @@ public class UserServiceImpl implements UserService {
         }
 
         return finalRoles;
+    }
+
+    // Merge/replace helper: copies non-null fields from incoming into existing user's managed address.
+    private void mergeAddress(User existingUser, UserAddress incoming) {
+        if (incoming == null) return; // nothing to do
+
+        UserAddress target = existingUser.getAddress();
+        if (target == null) {
+            // Create new address and link both sides
+            target = new UserAddress();
+            target.setUser(existingUser);
+            existingUser.setAddress(target);
+        }
+
+        // Simple fields
+        if (incoming.getName() != null)     target.setName(incoming.getName());
+        if (incoming.getPhone() != null)    target.setPhone(incoming.getPhone());
+        if (incoming.getLine1() != null)    target.setLine1(incoming.getLine1());
+        if (incoming.getLine2() != null)    target.setLine2(incoming.getLine2());
+        if (incoming.getLandmark() != null) target.setLandmark(incoming.getLandmark());
+        if (incoming.getAddressType() != null) target.setAddressType(incoming.getAddressType());
+
+        // Relations: set by id if provided
+        if (incoming.getCountry() != null && incoming.getCountry().getId() != null) {
+            Country c = new Country(); c.setId(incoming.getCountry().getId());
+            target.setCountry(c);
+        }
+        if (incoming.getState() != null && incoming.getState().getId() != null) {
+            State s = new State(); s.setId(incoming.getState().getId());
+            target.setState(s);
+        }
+        if (incoming.getCity() != null && incoming.getCity().getId() != null) {
+            City city = new City(); city.setId(incoming.getCity().getId());
+            target.setCity(city);
+        }
+        if (incoming.getPinCode() != null && incoming.getPinCode().getId() != null) {
+            PinCode p = new PinCode(); p.setId(incoming.getPinCode().getId());
+            target.setPinCode(p);
+        }
     }
 
 }
