@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 public class BaseModel {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
+    private Long id;
     @CreationTimestamp
     private LocalDateTime createdAt;
     @UpdateTimestamp

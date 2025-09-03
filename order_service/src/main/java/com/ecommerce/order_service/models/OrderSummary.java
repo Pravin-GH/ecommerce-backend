@@ -155,12 +155,13 @@ public class OrderSummary extends BaseModel {
 @Column(length = 3, columnDefinition = "CHAR(3)")
     private String currency;
 
-@OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
-@JoinColumn(referencedColumnName = "id")
+    // Link existing pre-created addresses by id only; no cascade persist from OrderSummary
+@OneToOne(fetch = FetchType.LAZY)
+@JoinColumn(name = "shipping_address_id", referencedColumnName = "id")
     private OrderAddress shippingAddress;
 
-@OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
-@JoinColumn(referencedColumnName = "id")
+@OneToOne(fetch = FetchType.LAZY)
+@JoinColumn(name = "billing_address_id", referencedColumnName = "id")
     private OrderAddress billingAddress;
 
 // ******* Refund Details
@@ -212,5 +213,32 @@ public class OrderSummary extends BaseModel {
         BigDecimal tax = totalTax != null ? totalTax : BigDecimal.ZERO;
 
         return amount.add(shipping).subtract(discount).add(tax);
+    }
+
+    // Helpers to assign address by id (useful in service/mappers)
+    public void setShippingAddressId(Long id) {
+        if (id == null) {
+            this.shippingAddress = null;
+        } else {
+            OrderAddress ref = new OrderAddress();
+            ref.setId(id);
+            this.shippingAddress = ref;
+        }
+    }
+    public Long getShippingAddressId() {
+        return this.shippingAddress != null ? this.shippingAddress.getId() : null;
+    }
+
+    public void setBillingAddressId(Long id) {
+        if (id == null) {
+            this.billingAddress = null;
+        } else {
+            OrderAddress ref = new OrderAddress();
+            ref.setId(id);
+            this.billingAddress = ref;
+        }
+    }
+    public Long getBillingAddressId() {
+        return this.billingAddress != null ? this.billingAddress.getId() : null;
     }
 }

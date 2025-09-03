@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -16,6 +17,7 @@ import lombok.*;
 @AllArgsConstructor
 @Builder
 @Entity(name = "order_addresses")
+@Table(name = "order_addresses")
 public class OrderAddress extends BaseModel {
 
         @Column(nullable = false, length = 100)
@@ -41,21 +43,39 @@ public class OrderAddress extends BaseModel {
         @NotBlank(message = "City is required")
         @Size(max = 100, message = "City must be less than 100 characters")
     private String city;
+        @Column(nullable = false)
+        @NotBlank(message = "State ID is required")
+    private Long cityId;
 
         @Column(nullable = false, length = 100)
         @NotBlank(message = "State is required")
         @Size(max = 100, message = "State must be less than 100 characters")
     private String state;
+        @Column(nullable = false)
+        @NotBlank(message = "State Code is required")
+    private Long stateCode;
+        @Column(nullable = false)
+        @NotBlank(message = "State Id is required")
+    private Long stateId;
 
         @Column(nullable = false, length = 20)
         @NotBlank(message = "ZIP/Postal code is required")
         @Size(max = 20, message = "ZIP/Postal code must be less than 20 characters")
     private String zip;
+        @Column(nullable = false)
+        @NotBlank(message = "Pincode Id is required")
+    private Long zipId;
 
         @Column(nullable = false, length = 2)
         @NotBlank(message = "Country code is required")
         @Size(min = 2, max = 2, message = "Country code must be 2 characters (ISO 3166-1 alpha-2)")
     private String country;
+        @Column(nullable = false)
+        @NotBlank(message = "Country Code is required")
+    private Long countryCode;
+        @Column(nullable = false)
+        @NotBlank(message = "Country ID is required")
+    private Long countryId;
 
         @Column(length = 255)
         @Size(max = 255, message = "Landmark must be less than 255 characters")

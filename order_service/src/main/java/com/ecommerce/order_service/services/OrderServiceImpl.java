@@ -5,6 +5,7 @@ import com.ecommerce.order_service.dtos.*;
 import com.ecommerce.order_service.exceptions.InvalidDetailsException;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
 import com.ecommerce.order_service.exceptions.OrderNotFoundException;
+import com.ecommerce.order_service.mappers.AddressMapper;
 import com.ecommerce.order_service.mappers.OrderMapper;
 import com.ecommerce.order_service.models.*;
 import com.ecommerce.order_service.repositories.OrderAddressRepository;
@@ -26,11 +27,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 import com.ecommerce.order_service.utils.OrderItemStatusValidator;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 @Service
 @Slf4j
@@ -83,8 +86,9 @@ public class OrderServiceImpl implements OrderService {
             order.setPhone(createOrderReqDto.getPhone());
 
             // 3. Set addresses with validation
-            setOrderAddresses(order, createOrderReqDto.getBillingAddress(), createOrderReqDto.getShippingAddress());
-            
+//            setOrderAddresses(order, createOrderReqDto.getBillingAddress(), createOrderReqDto.getShippingAddress());
+            setOrderAddressesFromDto(order, createOrderReqDto.getBillingAddress(), createOrderReqDto.getShippingAddress());
+
             // 4. Create and validate order items
             List<OrderItem> orderItems = createAndValidateOrderItems(createOrderReqDto.getItems(), order);
             
@@ -154,7 +158,16 @@ public class OrderServiceImpl implements OrderService {
         // Set shipping address - use billing address if they are the same
         order.setShippingAddress(billingAddress.equals(shippingAddress) ? billingAddress : shippingAddress);
     }
-    
+
+    private void setOrderAddressesFromDto(OrderSummary order, AddressDto billingAddress,
+                                         AddressDto shippingAddress) {
+        // Set billing address directly from DTO
+        order.setBillingAddress(AddressMapper.toEntity(billingAddress));
+
+        // Set shipping address - use billing address if they are the same
+        order.setShippingAddress(AddressMapper.toEntity(shippingAddress));
+    }
+
     private List<OrderItem> createAndValidateOrderItems(List<CreateOrderReqDto.OrderItemReqDto> itemDtos, OrderSummary order) {
         return itemDtos.stream()
             .peek(this::validateOrderItem)
@@ -882,6 +895,92 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    public OrderAddress createDeliveryAddress(OrderAddress address) throws InvalidDetailsException {
+        if (address == null) {
+            throw new InvalidDetailsException("Address payload cannot be null");
+        }
+        if (address.getUserId() == null || address.getUserId() <= 0) {
+            throw new InvalidDetailsException("Address must have a valid userId");
+        }
+        // Basic required fields
+        if (!StringUtils.hasText(address.getName())) {
+            throw new InvalidDetailsException("Address name is required");
+        }
+        if (!StringUtils.hasText(address.getPhone())) {
+            throw new InvalidDetailsException("Address phone is required");
+        }
+        if (!StringUtils.hasText(address.getLine1())) {
+            throw new InvalidDetailsException("Address line1 is required");
+        }
+        // Country: normalize and validate alpha-2 to avoid JPA validation failures
+        if (!StringUtils.hasText(address.getCountry())) {
+            throw new InvalidDetailsException("Country code is required");
+        }
+        String country = address.getCountry().trim().toUpperCase(Locale.ROOT);
+        address.setCountry(country);
+        if (country.length() != 2) {
+            throw new InvalidDetailsException("Country code must be 2 letters (ISO 3166-1 alpha-2)");
+        }
+
+        // Ensure a new row is created
+        address.setId(null);
+
+        OrderAddress saved = orderAddressRepository.save(address);
+        log.info("Created delivery address id={} for userId={}", saved.getId(), saved.getUserId());
+        return saved;
+    }
+
+    @Override
+    public OrderAddress updateDeliveryAddress(Long addressId, OrderAddress address) throws InvalidDetailsException {
+        if (addressId == null || addressId <= 0) {
+            throw new InvalidDetailsException("Address id must be provided");
+        }
+        if (address == null) {
+            throw new InvalidDetailsException("Address payload cannot be null");
+        }
+        // If payload carries id, it must match path id
+        if (address.getId() != null && !addressId.equals(address.getId())) {
+            throw new InvalidDetailsException("Path id and body id do not match");
+        }
+        if (address.getUserId() == null || address.getUserId() <= 0) {
+            throw new InvalidDetailsException("Address must have a valid userId");
+        }
+
+        OrderAddress existing = orderAddressRepository
+                .findByIdAndUserId(addressId, address.getUserId())
+                .orElseThrow(() -> new InvalidDetailsException(
+                        "Address not found for id " + addressId + " and userId " + address.getUserId()));
+
+        // Selective updates (only non-null values)
+        if (StringUtils.hasText(address.getName()) && !address.getName().equals(existing.getName())) {
+            existing.setName(address.getName());
+        }
+        if (StringUtils.hasText(address.getPhone()) && !address.getPhone().equals(existing.getPhone())) {
+            existing.setPhone(address.getPhone());
+        }
+        if (StringUtils.hasText(address.getLine1()) && !address.getLine1().equals(existing.getLine1())) {
+            existing.setLine1(address.getLine1());
+        }
+        if (address.getLine2() != null && !equalsNullable(address.getLine2(), existing.getLine2())) {
+            existing.setLine2(address.getLine2());
+        }
+        if (address.getLandmark() != null && !equalsNullable(address.getLandmark(), existing.getLandmark())) {
+            existing.setLandmark(address.getLandmark());
+        }
+
+        // If your OrderAddress carries region references (country/state/city/pin) as objects or ids,
+        // update them here similarly when non-null in the payload.
+
+        OrderAddress saved = orderAddressRepository.save(existing);
+        log.info("Updated delivery address id={} for userId={}", saved.getId(), saved.getUserId());
+        return saved;
+    }
+
+    private boolean equalsNullable(Object a, Object b) {
+        return (a == null && b == null) || (a != null && a.equals(b));
+    }
+
+    @Override
     public OrderAddress getLatestAddressByUserId(Long userId) throws InvalidDetailsException {
         return orderAddressRepository.findFirstByUserIdOrderByUpdatedAtDesc(userId)
 //                .map(address -> {
@@ -926,15 +1025,13 @@ public class OrderServiceImpl implements OrderService {
                 itemDto.getTax()
         ));
         item.setItemStatus(OrderItemStatus.ORDERED);
-        
+
         // Add the item to the order's items list to maintain the bidirectional relationship
         if (order.getOrderItems() == null) {
             order.setOrderItems(new ArrayList<>());
         }
         order.getOrderItems().add(item);
-        
+
         return item;
     }
-
-
 }

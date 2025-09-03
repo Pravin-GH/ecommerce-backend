@@ -7,15 +7,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.stream.Collectors;
 
-/**
- * Mapper class for converting between Order entities and DTOs
- */
 @Component
 public class OrderMapper {
     
-    /**
-     * Maps OrderSummary to OrderResDto
-     */
     public OrderResDto mapToOrderResponse(OrderSummary order) {
         if (order == null) {
             return null;
@@ -42,9 +36,6 @@ public class OrderMapper {
                 .build();
     }
     
-    /**
-     * Maps OrderItem to OrderResDto.OrderItemDto
-     */
     private OrderResDto.OrderItemResDto mapToOrderItemDto(OrderItem item) {
         return OrderResDto.OrderItemResDto.builder()
                 .id(item.getId())

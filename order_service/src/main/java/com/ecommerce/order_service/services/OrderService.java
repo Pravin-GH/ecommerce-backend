@@ -42,6 +42,9 @@ public interface OrderService {
 
     void updatePaymentStatus(PaymentStatusReqDto paymentStatusReqDto) throws InvalidOrderDetailsException;
 
+    OrderAddress createDeliveryAddress(OrderAddress address) throws InvalidDetailsException;
+    OrderAddress updateDeliveryAddress(Long addressId, OrderAddress address) throws InvalidDetailsException;
+
     OrderAddress getLatestAddressByUserId(Long userId) throws InvalidDetailsException;
     List<OrderAddress> getUserAddresses(Long userId) throws InvalidDetailsException;
 

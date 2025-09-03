@@ -6,6 +6,7 @@ import com.ecommerce.order_service.dtos.OrderResDto;
 import com.ecommerce.order_service.configs.GlobalExceptionHandler;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
 import com.ecommerce.order_service.exceptions.OrderNotFoundException;
+import com.ecommerce.order_service.mappers.AddressMapper;
 import com.ecommerce.order_service.models.OrderStatus;
 import com.ecommerce.order_service.models.PaymentMethod;
 import com.ecommerce.order_service.services.OrderService;
@@ -130,8 +131,8 @@ class OrderControllerTest {
         createOrderReqDto = new CreateOrderReqDto();
         createOrderReqDto.setUserId("user123");
         createOrderReqDto.setItems(List.of(item1));
-        createOrderReqDto.setShippingAddress(shippingAddress);
-        createOrderReqDto.setBillingAddress(billingAddress);
+        createOrderReqDto.setShippingAddress(AddressMapper.toDto(shippingAddress));
+        createOrderReqDto.setBillingAddress(AddressMapper.toDto(billingAddress));
         createOrderReqDto.setPaymentMethod(PaymentMethod.CREDIT_CARD);
     }
 
