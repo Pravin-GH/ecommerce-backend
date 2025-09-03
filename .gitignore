@@ -37,3 +37,5 @@ build/
 /order_service_old/
 /documents/Docs/
 /documents/
+/user_service/src/main/resources/data/india/
+/user_service/src/main/resources/data/RefDataLoading/
