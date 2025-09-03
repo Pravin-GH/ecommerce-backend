@@ -97,14 +97,14 @@ public class OrderController {
                     if (a != null && a.getId() != null) ownedAddrIds.add(a.getId());
                 }
             }
-            if (!ownedAddrIds.contains(billId)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Billing address id " + billId + " not found for user " + uid);
-            }
-            if (!ownedAddrIds.contains(shipId)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Shipping address id " + shipId + " not found for user " + uid);
-            }
+//            if (!ownedAddrIds.contains(billId)) {
+//                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+//                        "Billing address id " + billId + " not found for user " + uid);
+//            }
+//            if (!ownedAddrIds.contains(shipId)) {
+//                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+//                        "Shipping address id " + shipId + " not found for user " + uid);
+//            }
         } catch (InvalidDetailsException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unable to validate user addresses: " + e.getMessage(), e);
         }

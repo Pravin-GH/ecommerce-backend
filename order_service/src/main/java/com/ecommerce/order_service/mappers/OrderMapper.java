@@ -29,7 +29,7 @@ public class OrderMapper {
                 .shippingCost(order.getTotalShippingCost())
                 .total(order.getTotalAmountToPay())
                 .shippingAddress(order.getShippingAddress())
-                .billingAddress(order.getBillingAddress())
+                .billingAddressId(order.getBillingAddressId())
                 .items(order.getOrderItems().stream()
                         .map(this::mapToOrderItemDto)
                         .collect(Collectors.toList()))

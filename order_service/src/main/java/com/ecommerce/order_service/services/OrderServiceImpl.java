@@ -87,7 +87,8 @@ public class OrderServiceImpl implements OrderService {
 
             // 3. Set addresses with validation
 //            setOrderAddresses(order, createOrderReqDto.getBillingAddress(), createOrderReqDto.getShippingAddress());
-            setOrderAddressesFromDto(order, createOrderReqDto.getBillingAddress(), createOrderReqDto.getShippingAddress());
+            setOrderAddressesFromDto(order, createOrderReqDto.getBillingAddressId(),
+                    createOrderReqDto.getShippingAddressId());
 
             // 4. Create and validate order items
             List<OrderItem> orderItems = createAndValidateOrderItems(createOrderReqDto.getItems(), order);
@@ -153,19 +154,21 @@ public class OrderServiceImpl implements OrderService {
     
     private void setOrderAddresses(OrderSummary order, OrderAddress billingAddress, OrderAddress shippingAddress) {
         // Set billing address directly from DTO
-        order.setBillingAddress(billingAddress);
+        order.setBillingAddressId(billingAddress.getId());
         
         // Set shipping address - use billing address if they are the same
         order.setShippingAddress(billingAddress.equals(shippingAddress) ? billingAddress : shippingAddress);
     }
 
-    private void setOrderAddressesFromDto(OrderSummary order, AddressDto billingAddress,
-                                         AddressDto shippingAddress) {
+    private void setOrderAddressesFromDto(OrderSummary order, Long billingAddressId,
+                                         Long shippingAddressId) {
         // Set billing address directly from DTO
-        order.setBillingAddress(AddressMapper.toEntity(billingAddress));
+//        order.setBillingAddressId(AddressMapper.toEntity(billingAddress));
+        order.setBillingAddressId(billingAddressId);
 
         // Set shipping address - use billing address if they are the same
-        order.setShippingAddress(AddressMapper.toEntity(shippingAddress));
+//        order.setShippingAddress(AddressMapper.toEntity(shippingAddress));
+        order.setShippingAddressId(shippingAddressId);
     }
 
     private List<OrderItem> createAndValidateOrderItems(List<CreateOrderReqDto.OrderItemReqDto> itemDtos, OrderSummary order) {
@@ -196,7 +199,7 @@ public class OrderServiceImpl implements OrderService {
         try {
             InitiatePaymentReqDto paymentRequest = new InitiatePaymentReqDto();
             paymentRequest.setOrderId(order.getId());
-            paymentRequest.setPhone(order.getBillingAddress().getPhone());
+            paymentRequest.setPhone(order.getPhone());
             
             String paymentUrl = ApplicationConfig.PAYMENT_SERVICE_URL;
             InitiatePaymentResDto paymentResponse = restTemplate.postForObject(
@@ -604,8 +607,9 @@ public class OrderServiceImpl implements OrderService {
         replacementOrder.setUserName(originalOrder.getUserName());
         replacementOrder.setEmail(originalOrder.getEmail());
         replacementOrder.setPhone(originalOrder.getPhone());
-        replacementOrder.setBillingAddress(originalOrder.getBillingAddress());
+        replacementOrder.setBillingAddressId(originalOrder.getBillingAddressId());
         replacementOrder.setShippingAddress(originalOrder.getShippingAddress());
+        replacementOrder.setShippingAddressId(originalOrder.getShippingAddressId());
         replacementOrder.setParentOrderId(orderId); // Reference to original order
         replacementOrder.setOrderStatus(OrderStatus.CREATED);
         replacementOrder.setPaymentMethod(originalOrder.getPaymentMethod());
@@ -916,11 +920,11 @@ public class OrderServiceImpl implements OrderService {
         if (!StringUtils.hasText(address.getCountry())) {
             throw new InvalidDetailsException("Country code is required");
         }
-        String country = address.getCountry().trim().toUpperCase(Locale.ROOT);
-        address.setCountry(country);
-        if (country.length() != 2) {
-            throw new InvalidDetailsException("Country code must be 2 letters (ISO 3166-1 alpha-2)");
-        }
+//        String country = address.getCountry().trim().toUpperCase(Locale.ROOT);
+//        address.setCountry(country);
+//        if (country.length() != 2) {
+//            throw new InvalidDetailsException("Country code must be 2 letters (ISO 3166-1 alpha-2)");
+//        }
 
         // Ensure a new row is created
         address.setId(null);

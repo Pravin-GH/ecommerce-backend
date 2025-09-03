@@ -31,6 +31,7 @@ public class OrderResDto {
     private LocalDateTime deliveryDate;
     private List<OrderItemResDto> items;
     private OrderAddress billingAddress;
+    private Long billingAddressId;
     private OrderAddress shippingAddress;
     private String trackingNumber;
     private String currency;

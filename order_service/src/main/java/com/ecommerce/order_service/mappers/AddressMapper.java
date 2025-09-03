@@ -1,7 +1,6 @@
 package com.ecommerce.order_service.mappers;
 
 import com.ecommerce.order_service.dtos.AddressDto;
-import com.ecommerce.order_service.dtos.CreateAddressDto;
 import com.ecommerce.order_service.models.AddressType;
 import com.ecommerce.order_service.models.OrderAddress;
 
@@ -18,6 +17,7 @@ public final class AddressMapper {
         if (orderAddress == null) return null;
         AddressDto addressDto = new AddressDto();
         addressDto.setId(orderAddress.getId());
+        addressDto.setUserId(orderAddress.getUserId());
         addressDto.setName(orderAddress.getName());
         addressDto.setPhone(orderAddress.getPhone());
         addressDto.setLine1(orderAddress.getLine1());
@@ -49,34 +49,35 @@ public final class AddressMapper {
     public static OrderAddress toEntity(AddressDto addressDto) {
         if (addressDto == null) return null;
 
-        OrderAddress userAddress = new OrderAddress();
+        OrderAddress orderAddress = new OrderAddress();
         // map basic fields
-        userAddress.setId(addressDto.getId());
-        userAddress.setName(addressDto.getName());
-        userAddress.setPhone(addressDto.getPhone());
-        userAddress.setLine1(addressDto.getLine1());
-        userAddress.setLine2(addressDto.getLine2());
-        userAddress.setLandmark(addressDto.getLandmark());
-        userAddress.setCountry(addressDto.getCountry());
-        userAddress.setCountryId(addressDto.getCountryId());
-        userAddress.setCountryCode(addressDto.getCountryCode());
-        userAddress.setState(addressDto.getState());
-        userAddress.setStateId(addressDto.getStateId());
-        userAddress.setStateCode(addressDto.getStateCode());
-        userAddress.setCity(addressDto.getCity());
-        userAddress.setCityId(addressDto.getCityId());
-        userAddress.setZip(addressDto.getPinCode());
-        userAddress.setZipId(addressDto.getPinCodeId());
+        orderAddress.setId(addressDto.getId());
+        orderAddress.setUserId(addressDto.getUserId());
+        orderAddress.setName(addressDto.getName());
+        orderAddress.setPhone(addressDto.getPhone());
+        orderAddress.setLine1(addressDto.getLine1());
+        orderAddress.setLine2(addressDto.getLine2());
+        orderAddress.setLandmark(addressDto.getLandmark());
+        orderAddress.setCountry(addressDto.getCountry());
+        orderAddress.setCountryId(addressDto.getCountryId());
+        orderAddress.setCountryCode(addressDto.getCountryCode());
+        orderAddress.setState(addressDto.getState());
+        orderAddress.setStateId(addressDto.getStateId());
+        orderAddress.setStateCode(addressDto.getStateCode());
+        orderAddress.setCity(addressDto.getCity());
+        orderAddress.setCityId(addressDto.getCityId());
+        orderAddress.setZip(addressDto.getPinCode());
+        orderAddress.setZipId(addressDto.getPinCodeId());
 
         // addressType: case-insensitive, null-safe
         if (addressDto.getAddressType() != null && !addressDto.getAddressType().isBlank()) {
             try {
-                userAddress.setAddressType(AddressType.valueOf(addressDto.getAddressType().toUpperCase()));
+                orderAddress.setAddressType(AddressType.valueOf(addressDto.getAddressType().toUpperCase()));
             } catch (IllegalArgumentException ex) {
                 // upstream @Valid to catch invalid values
             }
         }
-        return userAddress;
+        return orderAddress;
     }
 
     // Optional: in-place update (useful for PATCH/PUT flows)

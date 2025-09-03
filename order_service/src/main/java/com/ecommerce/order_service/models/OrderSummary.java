@@ -160,10 +160,11 @@ public class OrderSummary extends BaseModel {
 @JoinColumn(name = "shipping_address_id", referencedColumnName = "id")
     private OrderAddress shippingAddress;
 
-@OneToOne(fetch = FetchType.LAZY)
-@JoinColumn(name = "billing_address_id", referencedColumnName = "id")
-    private OrderAddress billingAddress;
+//@OneToOne(fetch = FetchType.LAZY)
+//@JoinColumn(name = "billing_address_id", referencedColumnName = "id")
+//    private OrderAddress billingAddress;
 
+    private Long billingAddressId;
 // ******* Refund Details
 
 @Column
@@ -229,16 +230,16 @@ public class OrderSummary extends BaseModel {
         return this.shippingAddress != null ? this.shippingAddress.getId() : null;
     }
 
-    public void setBillingAddressId(Long id) {
-        if (id == null) {
-            this.billingAddress = null;
-        } else {
-            OrderAddress ref = new OrderAddress();
-            ref.setId(id);
-            this.billingAddress = ref;
-        }
-    }
-    public Long getBillingAddressId() {
-        return this.billingAddress != null ? this.billingAddress.getId() : null;
-    }
+//    public void setBillingAddressId(Long id) {
+//        if (id == null) {
+//            this.billingAddress = null;
+//        } else {
+//            OrderAddress ref = new OrderAddress();
+//            ref.setId(id);
+//            this.billingAddress = ref;
+//        }
+//    }
+//    public Long getBillingAddressId() {
+//        return this.billingAddress != null ? this.billingAddress.getId() : null;
+//    }
 }
