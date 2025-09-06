@@ -8,4 +8,5 @@ import lombok.Setter;
 public class InitiatePaymentReqDto {
     private Long orderId;
     private String phone;
+    private PaymentOrderDetailsReqDto paymentOrderDetailsReqDto;
 }

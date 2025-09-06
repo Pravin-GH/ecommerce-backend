@@ -1,5 +1,6 @@
 package com.ecommerce.payment_service.payment_gateway;
 
+import com.ecommerce.payment_service.dtos.PaymentOrderDetailsReqDto;
 import com.ecommerce.payment_service.dtos.PaymentStatusDto;
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
@@ -13,10 +14,14 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+
 @Service
 public class StripeAdapter implements PaymentGateway {
     @Value("${stripe.apikey}")
     private String apiKey;
+    @Value("${stripe.payment-success-redirect-url}")
+    private String paymentSuccessRedirectUrl;
 
     @PostConstruct
     public void init() {
@@ -28,25 +33,29 @@ public class StripeAdapter implements PaymentGateway {
 
 
     @Override
-    public String initiatePayment(Long orderId, String phone) throws StripeException {
+    public String initiatePayment(Long orderId, String phone, PaymentOrderDetailsReqDto paymentOrderDetailsReqDto) throws StripeException {
 
 // Set your secret key. Remember to switch to your live secret key in production.
 // See your keys here: https://dashboard.stripe.com/apikeys
+
+        System.out.println("StripeAdapter: InitiatePayment Order Id: " + orderId + ", Order.getOrderId: " + paymentOrderDetailsReqDto.getId());
 
         Stripe.apiKey = this.apiKey;
 
         ProductCreateParams productParams = ProductCreateParams.builder()
 //                .setId("price_1234")
-                .setName("My Product")
+                .setName("Order Id: " + orderId + "OrderNumber: " + paymentOrderDetailsReqDto.getOrderNumber() + " Phone: " + phone)
                 .setType(ProductCreateParams.Type.GOOD)
                 .build();
 
         Product product = Product.create(productParams);
 
+        Long amount = paymentOrderDetailsReqDto.getTotal().multiply(new BigDecimal(100)).longValueExact(); // Convert to cents
+
         PriceCreateParams params =
                 PriceCreateParams.builder()
-                        .setCurrency("inr")//"usd")
-                        .setUnitAmount(10000L)
+                        .setCurrency(paymentOrderDetailsReqDto.getCurrency())
+                        .setUnitAmount(amount) // Amount in cents
                         .setProduct(product.getId())
                         .build();
 
@@ -58,10 +67,29 @@ public class StripeAdapter implements PaymentGateway {
                 .setQuantity(1L)
                 .build();
 
+        String paymentSuccessRedirectUrlReq = paymentSuccessRedirectUrl + "/order-confirmation?orderId=" + orderId +
+                "&paymentStatus=SUCCESS";
+        System.out.println("paymentSuccessRedirectUrl: " + paymentSuccessRedirectUrlReq);
+
+        // Build the after completion redirect configuration
+        PaymentLinkCreateParams.AfterCompletion.Redirect redirect =
+                PaymentLinkCreateParams.AfterCompletion.Redirect.builder()
+//                        .setUrl("https://19da0a05bea5.ngrok-free.app/order-confirmation?orderId=" + orderId + "&paymentStatus=SUCCESS") // Replace with your actual redirect URL
+                        .setUrl(paymentSuccessRedirectUrlReq)
+                        .build();
+
+        PaymentLinkCreateParams.AfterCompletion afterCompletion =
+                PaymentLinkCreateParams.AfterCompletion.builder()
+                        .setType(PaymentLinkCreateParams.AfterCompletion.Type.REDIRECT)
+                        .setRedirect(redirect)
+                        .build();
+
         // Create payment link
         PaymentLinkCreateParams linkParams = PaymentLinkCreateParams.builder()
                 .addLineItem(lineItem)
+                .setAfterCompletion(afterCompletion)
                 .build();
+
 
         PaymentLink paymentLink = PaymentLink.create(linkParams);
 

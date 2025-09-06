@@ -22,7 +22,8 @@ public class PaymentController {
 
     @PostMapping("/initiate")
     public InitiatePaymentResDto initiatePayment(@RequestBody InitiatePaymentReqDto initiatePaymentReq) throws StripeException {
-        return paymentService.initiatePayment(initiatePaymentReq.getOrderId(), initiatePaymentReq.getPhone());
+        return paymentService.initiatePayment(initiatePaymentReq.getOrderId(), initiatePaymentReq.getPhone(),
+                initiatePaymentReq.getPaymentOrderDetailsReqDto());
     }
 
     @GetMapping("/callback")

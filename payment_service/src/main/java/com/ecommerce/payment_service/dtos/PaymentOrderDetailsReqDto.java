@@ -1,7 +1,7 @@
 package com.ecommerce.payment_service.dtos;
 
+
 import com.ecommerce.payment_service.models.PaymentStatus;
-import com.stripe.model.PaymentMethod;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,10 +15,12 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class OrderDetailsDto {
+public class PaymentOrderDetailsReqDto {
     private Long id;
     private String orderNumber;
     private String userId;
+    private String email;
+    private String phone;
 //    private OrderStatus status;
     private LocalDateTime orderDate;
     private BigDecimal subtotal;
@@ -30,7 +32,7 @@ public class OrderDetailsDto {
 //    private PaymentMethod paymentMethod;
 //    private ShipmentStatus shipmentStatus;
 //    private LocalDateTime deliveryDate;
-    private List<OrderItemResDto> items;
+    private List<OrderItemReqDto> items;
 //    private OrderAddress billingAddress;
 //    private OrderAddress shippingAddress;
 //    private String trackingNumber;
@@ -41,7 +43,7 @@ public class OrderDetailsDto {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class OrderItemResDto {
+    public static class OrderItemReqDto {
         private Long id;
         private String productId;
         private String productName;

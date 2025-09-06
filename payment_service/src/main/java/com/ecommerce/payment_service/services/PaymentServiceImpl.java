@@ -2,6 +2,7 @@ package com.ecommerce.payment_service.services;
 
 import com.ecommerce.payment_service.dtos.InitiatePaymentResDto;
 import com.ecommerce.payment_service.dtos.PaymentDetailsDto;
+import com.ecommerce.payment_service.dtos.PaymentOrderDetailsReqDto;
 import com.ecommerce.payment_service.dtos.PaymentStatusDto;
 import com.ecommerce.payment_service.payment_gateway.PaymentGateway;
 import com.stripe.exception.StripeException;
@@ -17,10 +18,10 @@ public class PaymentServiceImpl implements PaymentService {
         this.paymentGateway = paymentGateway;
     }
 
-    public InitiatePaymentResDto initiatePayment(Long OrderId, String phone) throws StripeException {
+    public InitiatePaymentResDto initiatePayment(Long OrderId, String phone, PaymentOrderDetailsReqDto paymentOrderDetailsReqDto) throws StripeException {
 
         InitiatePaymentResDto resDto = new InitiatePaymentResDto();
-        String paymentLink = paymentGateway.initiatePayment(OrderId, phone);
+        String paymentLink = paymentGateway.initiatePayment(OrderId, phone, paymentOrderDetailsReqDto);
 
         resDto.setPaymentLink(paymentLink);
         return resDto;
