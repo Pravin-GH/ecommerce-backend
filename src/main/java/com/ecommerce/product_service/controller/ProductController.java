@@ -47,7 +47,7 @@ public class ProductController {
             @RequestParam(name = "page", defaultValue = "0") int pageNo,
             @RequestParam(name = "sort", defaultValue = "title") String sortField,
             @RequestParam(name = "dir", defaultValue = "asc") String sortDir,
-            @RequestParam(name = "size", defaultValue = "10") int size) throws CategoryNotFoundException,
+            @RequestParam(name = "size", defaultValue = "5") int size) throws CategoryNotFoundException,
             ProductNotFoundException {
         Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortField).ascending() : Sort.by(sortField).descending();
         Pageable pageable = PageRequest.of(pageNo, size, sort);
@@ -62,7 +62,8 @@ public class ProductController {
             @RequestParam(name = "field", defaultValue = "title") String sortField,
             @RequestParam(name = "page", defaultValue = "0") int pageNo,
             @RequestParam(name = "dir", defaultValue = "dsc") String sortDir,
-            @RequestParam("size") int size) throws CategoryNotFoundException, ProductNotFoundException {
+            @RequestParam(name = "size", defaultValue = "5") int size) throws CategoryNotFoundException,
+            ProductNotFoundException {
         Pageable pageable = PageRequest.of(pageNo, size);
         Page<Product> products = productService.findProductsByCategoryIdAndSearchKeyword(categoryId, searchKeyword,
                 sortField, sortDir, pageable);
@@ -75,7 +76,7 @@ public class ProductController {
             @RequestParam(name = "field", defaultValue = "title") String sortField,
             @RequestParam(name = "page", defaultValue = "0") int pageNo,
             @RequestParam(name = "dir", defaultValue = "dsc") String sortDir,
-            @RequestParam("size") int size) throws ProductNotFoundException {
+            @RequestParam(name = "size", defaultValue = "5") int size) throws ProductNotFoundException {
         Sort sort = sortDir.equalsIgnoreCase("asc") ? Sort.by(sortField).ascending() : Sort.by(sortField).descending();
         Pageable pageable = PageRequest.of(pageNo, size, sort);
         Page<Product> products = productService.findProductsBySearchKey(null, searchKeyword,
