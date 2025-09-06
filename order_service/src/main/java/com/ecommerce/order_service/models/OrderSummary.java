@@ -153,11 +153,11 @@ public class OrderSummary extends BaseModel {
     private PaymentMethod paymentMethod;
 
 @Column(length = 3, columnDefinition = "CHAR(3)")
-    private String currency;
+    private String currency = "INR";
 
-    // Link existing pre-created addresses by id only; no cascade persist from OrderSummary
-@OneToOne(fetch = FetchType.LAZY)
-@JoinColumn(name = "shipping_address_id", referencedColumnName = "id")
+    // Link existing pre-created addresses by id only; allow sharing across orders
+@ManyToOne(fetch = FetchType.LAZY, optional = false)
+@JoinColumn(name = "shipping_address_id", referencedColumnName = "id", nullable = false, unique = false)
     private OrderAddress shippingAddress;
 
 //@OneToOne(fetch = FetchType.LAZY)
