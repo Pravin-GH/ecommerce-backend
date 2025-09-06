@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
@@ -101,10 +102,10 @@ public class OrderController {
 //                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
 //                        "Billing address id " + billId + " not found for user " + uid);
 //            }
-//            if (!ownedAddrIds.contains(shipId)) {
-//                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-//                        "Shipping address id " + shipId + " not found for user " + uid);
-//            }
+            if (!ownedAddrIds.contains(shipId)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Shipping address id " + shipId + " not found for user " + uid);
+            }
         } catch (InvalidDetailsException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unable to validate user addresses: " + e.getMessage(), e);
         }
@@ -164,11 +165,22 @@ public class OrderController {
         return orderService.getOrderByNumber(orderNumber);
     }
 
-    @GetMapping("/userid/{userId}")
+    //no pagination
+    @GetMapping("/user-np/{userId}")
     public List<OrderResDto> getUserOrders(
             @PathVariable @NotNull(message = "User ID is required") String userId) throws InvalidDetailsException {
         log.info("Received request to get all orders for user: {}", userId);
         return orderService.getUserOrders(userId);
+    }
+
+    @GetMapping("/userid/{userId}")
+    public ResponseEntity<Page<OrderResDto>> getUserOrders(
+            @PathVariable @NotNull(message = "User ID is required") String userId,
+            @RequestParam(name="page", defaultValue="0") int page,
+            @RequestParam(name="size", defaultValue="10") int size
+            ) throws InvalidDetailsException {
+        log.info("Received request to get all orders for user: {}, pageNo: {}, pageSize: {} ", userId, page, size);
+        return ResponseEntity.ok(orderService.getUserOrders(userId, page, size));
     }
 
     @GetMapping("/purchase/check")
