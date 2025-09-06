@@ -197,10 +197,40 @@ public class OrderServiceImpl implements OrderService {
     
     private void generateAndSetPaymentLink(OrderSummary order, CreateOrderResDto createOrderResDto) {
         try {
+
+            PaymentOrderDetailsReqDto paymentOrderDetailsReqDto = new PaymentOrderDetailsReqDto();
+
+            paymentOrderDetailsReqDto.setId(order.getId());
+            paymentOrderDetailsReqDto.setOrderNumber(order.getOrderNumber());
+            paymentOrderDetailsReqDto.setUserId(order.getUserId());
+            paymentOrderDetailsReqDto.setOrderDate(order.getCreatedAt());
+            paymentOrderDetailsReqDto.setPaymentStatus(order.getPaymentStatus());
+            paymentOrderDetailsReqDto.setDiscount(order.getTotalDiscount());
+            paymentOrderDetailsReqDto.setShippingCost(order.getTotalShippingCost());
+            paymentOrderDetailsReqDto.setTotal(order.getTotalAmountToPay());
+            paymentOrderDetailsReqDto.setCurrency(order.getCurrency());
+            paymentOrderDetailsReqDto.setEmail(order.getEmail());
+            paymentOrderDetailsReqDto.setPhone(order.getPhone());
+            paymentOrderDetailsReqDto.setItems(order.getOrderItems().stream().map(item -> {
+                PaymentOrderDetailsReqDto.OrderItemReqDto itemDto = new PaymentOrderDetailsReqDto.OrderItemReqDto();
+                itemDto.setProductId(item.getProductId());
+                itemDto.setProductName(item.getProductName());
+                itemDto.setProductSku(item.getProductSku());
+                itemDto.setProductImageUrl(item.getProductImageUrl());
+                itemDto.setQuantity(item.getQuantity());
+                itemDto.setUnitPrice(item.getUnitPrice());
+                itemDto.setDiscount(item.getDiscountAmount());
+                itemDto.setTax(item.getTaxAmount());
+                itemDto.setTotalPrice(item.getTotalPrice());
+                itemDto.setReturnWindowDays(order.getDeliveryAttempts());
+                return itemDto;
+            }).collect(Collectors.toList()));
+
             InitiatePaymentReqDto paymentRequest = new InitiatePaymentReqDto();
             paymentRequest.setOrderId(order.getId());
             paymentRequest.setPhone(order.getPhone());
-            
+            paymentRequest.setPaymentOrderDetailsReqDto(paymentOrderDetailsReqDto);
+
             String paymentUrl = ApplicationConfig.PAYMENT_SERVICE_URL;
             InitiatePaymentResDto paymentResponse = restTemplate.postForObject(
 //                "http://" + paymentUrl + "/initiate",
