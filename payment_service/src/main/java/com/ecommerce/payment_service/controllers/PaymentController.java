@@ -3,7 +3,8 @@ package com.ecommerce.payment_service.controllers;
 import com.ecommerce.payment_service.dtos.InitiatePaymentReqDto;
 import com.ecommerce.payment_service.dtos.InitiatePaymentResDto;
 import com.ecommerce.payment_service.dtos.PaymentStatusDto;
-import com.ecommerce.payment_service.models.PaymentStatus;
+import com.ecommerce.payment_service.dtos.RefundReqDto;
+import com.ecommerce.payment_service.dtos.RefundResDto;
 import com.ecommerce.payment_service.services.PaymentService;
 import com.stripe.exception.StripeException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,9 +32,14 @@ public class PaymentController {
         return paymentService.handlePaymentCallback(paymentId);
     }
 
-    @PostMapping("/refund/{paymentId}/{amount}")
-    public Boolean processRefund(@PathVariable Long paymentId, @PathVariable Double amount) throws StripeException {
-        return paymentService.processRefund(paymentId, amount);
+    @PostMapping("/refund")
+    public RefundResDto processRefund(@RequestBody RefundReqDto refundReqDto) throws StripeException {
+        return paymentService.processRefund(refundReqDto);
     }
 
+    @PostMapping("/stripe/webhook")
+    public void handleStripeWebhook(@RequestBody String payload,
+                                    @RequestHeader(name = "Stripe-Signature", required = false) String signatureHeader) throws StripeException {
+        paymentService.handleWebhookEvent(payload, signatureHeader);
+    }
 }

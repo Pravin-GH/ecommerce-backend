@@ -4,6 +4,7 @@ import com.ecommerce.payment_service.models.PaymentStatus;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Setter
@@ -11,7 +12,7 @@ import java.time.LocalDateTime;
 public class RefundResDto {
     private Long paymentId;
     private Long orderId;
-    private Double amount;
+    private BigDecimal refundAmount;
     private String currency;
     private PaymentStatus refundStatus;
     private LocalDateTime refundDate;

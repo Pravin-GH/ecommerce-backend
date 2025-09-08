@@ -1,9 +1,6 @@
 package com.ecommerce.payment_service.services;
 
-import com.ecommerce.payment_service.dtos.InitiatePaymentResDto;
-import com.ecommerce.payment_service.dtos.PaymentDetailsDto;
-import com.ecommerce.payment_service.dtos.PaymentOrderDetailsReqDto;
-import com.ecommerce.payment_service.dtos.PaymentStatusDto;
+import com.ecommerce.payment_service.dtos.*;
 import com.stripe.exception.StripeException;
 
 public interface PaymentService {
@@ -12,7 +9,7 @@ public interface PaymentService {
 
     PaymentStatusDto handlePaymentCallback(String paymentId) throws StripeException;
     Boolean checkPaymentStatus(Long paymentId) throws StripeException;
-    Boolean processRefund(Long paymentId, Double amount) throws StripeException;
+    RefundResDto processRefund(RefundReqDto refundReqDto) throws StripeException;
 
     PaymentDetailsDto getPaymentDetails(Long paymentId) throws StripeException;
 
