@@ -5,7 +5,6 @@ import com.ecommerce.order_service.dtos.*;
 import com.ecommerce.order_service.exceptions.InvalidDetailsException;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
 import com.ecommerce.order_service.exceptions.OrderNotFoundException;
-import com.ecommerce.order_service.mappers.AddressMapper;
 import com.ecommerce.order_service.mappers.OrderMapper;
 import com.ecommerce.order_service.models.*;
 import com.ecommerce.order_service.repositories.OrderAddressRepository;
@@ -33,7 +32,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.util.Locale;
 
 @Service
 @Slf4j
@@ -702,82 +700,96 @@ public class OrderServiceImpl implements OrderService {
             .collect(Collectors.toMap(OrderItem::getId, item -> item));
         
         // 3. Find and validate requested items to replace
-        List<OrderItem> itemsToReplace = new ArrayList<>();
         List<Long> invalidItemIds = new ArrayList<>();
-        
-        for (Long itemId : replaceDto.getItemIdsToReplace()) {
-            OrderItem item = orderItemsMap.get(itemId);
-            if (item != null) {
-                itemsToReplace.add(item);
+        List<OrderItem> itemsForReplacement = new ArrayList<>();
+
+        LocalDateTime now = LocalDateTime.now();
+        for (OrderItemReqDto replacementItem : replaceDto.getOrderItemsToReplace()) {
+            OrderItem orgItem = orderItemsMap.get(replacementItem.getReplaceItemId());
+            if (orgItem != null) {
+                orgItem.setItemStatus(OrderItemStatus.REPLACED);
+                orgItem.setUpdatedAt(now);
+                orgItem.setNotes("Replaced - " + replacementItem.getReplacementReason());
+                addReplacementItem(order, itemsForReplacement, orgItem);
             } else {
-                invalidItemIds.add(itemId);
+                invalidItemIds.add(replacementItem.getReplaceItemId());
             }
-        }
-        
-        if (itemsToReplace.isEmpty()) {
-            throw new InvalidOrderDetailsException("None of the specified items belong to order ID: " + orderId);
         }
         
         if (!invalidItemIds.isEmpty()) {
             throw new InvalidOrderDetailsException("The following items were not found in order " + orderId + ": " + invalidItemIds);
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        itemsToReplace.forEach(item -> {
-            item.setItemStatus(OrderItemStatus.REPLACED);
-            item.setUpdatedAt(now);
-            item.setNotes("Replaced - " + replaceDto.getReplacementReason());
-        });
-
         // 3. Create a map of original items by ID for quick lookup
-        Map<Long, OrderItem> originalItemsMap = itemsToReplace.stream()
-            .collect(Collectors.toMap(OrderItem::getId, item -> item));
+//        Map<Long, OrderItem> originalItemsMap = itemsToReplace.stream()
+//            .collect(Collectors.toMap(OrderItem::getId, item -> item));
             
         // 4. Create new replacement items
-        List<OrderItem> newItems = new ArrayList<>();
-        
-        for (OrderItemReqDto itemDto : replaceDto.getNewItems()) {
-            OrderItem originalItem = originalItemsMap.get(itemDto.getReplaceItemId());
-            
-            OrderItem item = new OrderItem();
-            item.setProductId(itemDto.getProductId());
-            item.setProductName(itemDto.getProductName());
-            item.setProductSku(itemDto.getSku());
-            item.setQuantity(itemDto.getQuantity());
-            item.setUnitPrice(itemDto.getUnitPrice());
-            item.setItemStatus(OrderItemStatus.ORDERED);
-            item.setOrderSummary(order);
-            item.setReplacedItemId(originalItem.getId());
-            item.setReplacementSequence(originalItem.getReplacementSequence() + 1);
-            item.setReplacement(true);
-            item.setReplacementReason(replaceDto.getReplacementReason());
-            item.setNotes(String.format("Replacement #%d for item %d - %s", 
-                item.getReplacementSequence(),
-                originalItem.getId(),
-                replaceDto.getReplacementReason()));
-                
-            newItems.add(item);
-        }
+
+//        for (OrderItemReqDto itemDto : replaceDto.getNewItems()) {
+//            OrderItem originalItem = originalItemsMap.get(itemDto.getReplaceItemId());
+//
+//            OrderItem item = new OrderItem();
+//            item.setProductId(itemDto.getProductId());
+//            item.setProductName(itemDto.getProductName());
+//            item.setProductSku(itemDto.getSku());
+//            item.setQuantity(itemDto.getQuantity());
+//            item.setUnitPrice(itemDto.getUnitPrice());
+//            item.setItemStatus(OrderItemStatus.ORDERED);
+//            item.setOrderSummary(order);
+//            item.setReplacedItemId(originalItem.getId());
+//            item.setReplacementSequence(originalItem.getReplacementSequence() + 1);
+//            item.setReplacement(true);
+//            item.setReplacementReason(replaceDto.getReplacementReason());
+//            item.setNotes(String.format("Replacement #%d for item %d - %s",
+//                item.getReplacementSequence(),
+//                originalItem.getId(),
+//                replaceDto.getReplacementReason()));
+//
+//            itemsForReplacement.add(item);
+//        }
 
         // 4. Update order status and save
         order.setOrderStatus(OrderStatus.REPLACEMENT_IN_PROGRESS);
-        order.getOrderItems().addAll(newItems);
+        order.getOrderItems().addAll(itemsForReplacement);
         
         // 5. Recalculate order totals
         orderCalculator.calculateOrderTotals(order, order.getOrderItems());
         
         OrderSummary updatedOrder = orderSummaryRepository.save(order);
-        orderItemRepository.saveAll(itemsToReplace);
-        orderItemRepository.saveAll(newItems);
+        orderItemRepository.saveAll(orderItems);
+        orderItemRepository.saveAll(itemsForReplacement);
 
         // 6. Log the replacement
         log.info("Replaced {} items in order {}. Added {} replacement items", 
-            itemsToReplace.size(), orderId, newItems.size());
+            itemsForReplacement.size(), orderId, itemsForReplacement.size());
         
         // 7. TODO: Trigger replacement workflow
         // 8. TODO: Send notification to customer
         
         return orderMapper.mapToOrderResponse(updatedOrder);
+    }
+
+    private void addReplacementItem(OrderSummary order, List<OrderItem> itemsToReplace, OrderItem originalItem) {
+        OrderItem item = new OrderItem();
+        item.setProductId(originalItem.getProductId());
+        item.setProductName(originalItem.getProductName());
+        item.setProductSku(originalItem.getProductSku());
+        item.setQuantity(originalItem.getQuantity());
+        item.setUnitPrice(originalItem.getUnitPrice());
+        item.setItemStatus(OrderItemStatus.ORDERED);
+        item.setOrderSummary(order);
+        item.setReplacedItemId(originalItem.getId());
+        item.setReplacementSequence(originalItem.getReplacementSequence() + 1);
+        item.setReplacement(true);
+        item.setReplacementReason(originalItem.getReplacementReason());
+        item.setNotes(String.format("Replacement #%d for item %d - %s",
+                originalItem.getReplacementSequence(),
+                originalItem.getId(),
+                originalItem.getReplacementReason()));
+
+        itemsToReplace.add(item);
+//        return true;
     }
 
     @Override

@@ -37,4 +37,5 @@ public class OrderItemReqDto {
     private BigDecimal tax = BigDecimal.ZERO;
     
     private Long replaceItemId; // For replacements, to track which item is being replaced
+    private String replacementReason; // Reason for replacement
 }

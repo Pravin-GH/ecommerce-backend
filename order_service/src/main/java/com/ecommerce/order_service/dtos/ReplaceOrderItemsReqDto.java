@@ -15,11 +15,11 @@ import java.util.List;
 @AllArgsConstructor
 public class ReplaceOrderItemsReqDto {
     @NotEmpty(message = "At least one item ID to replace is required")
-    private List<Long> itemIdsToReplace;
+    private List<OrderItemReqDto> orderItemsToReplace;
 
-    @NotEmpty(message = "At least one replacement item is required")
-    private List<OrderItemReqDto> newItems;
+//    @NotEmpty(message = "At least one replacement item is required")
+//    private List<OrderItemReqDto> newItems;
 
-    @NotBlank(message = "Replacement reason is required")
-    private String replacementReason;
+//    @NotBlank(message = "Replacement reason is required")
+//    private String replacementReason;
 }
