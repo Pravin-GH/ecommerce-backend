@@ -681,6 +681,73 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional
+    public OrderResDto replaceOrderItemsOverride(Long orderId, ReplaceOrderItemsReqDto replaceDto)
+            throws InvalidOrderDetailsException {
+
+        log.info("Processing replacement override for order ID: {}", orderId);
+
+        // 1. Find and validate the original order
+        OrderSummary order = orderSummaryRepository.findById(orderId)
+                .orElseThrow(() -> new InvalidOrderDetailsException("Order not found with ID: " + orderId));
+
+        if (order.getOrderStatus() != OrderStatus.DELIVERED) {
+            throw new InvalidOrderStateException("Only delivered orders can have items replaced");
+        }
+
+        // 2. Get all items for this order
+        List<OrderItem> orderItems = orderItemRepository.findByOrderSummaryId(orderId);
+        Map<Long, OrderItem> orderItemsMap = orderItems.stream()
+                .collect(Collectors.toMap(OrderItem::getId, item -> item));
+
+        // 3. Find and validate requested items to replace
+        List<Long> invalidItemIds = new ArrayList<>();
+//        List<OrderItem> itemsForReplacement = new ArrayList<>();
+
+        LocalDateTime now = LocalDateTime.now();
+        for (OrderItemReqDto replacementItem : replaceDto.getOrderItemsToReplace()) {
+            OrderItem orgItem = orderItemsMap.get(replacementItem.getReplaceItemId());
+            if (orgItem != null) {
+                orgItem.setItemStatus(OrderItemStatus.REPLACED);
+                orgItem.setUpdatedAt(now);
+                orgItem.setNotes("Replaced - " + replacementItem.getReplacementReason());
+                orgItem.setReplacement(true);
+                orgItem.setItemStatus(OrderItemStatus.REPLACEMENT_IN_PROGRESS);
+                orgItem.setOrderSummary(order);
+                orgItem.setReplacedItemId(orgItem.getId());
+                orgItem.setReplacementSequence(orgItem.getReplacementSequence() + 1);
+                orgItem.setReplacement(true);
+                orgItem.setReplacementReason(replacementItem.getReplacementReason());
+                orgItem.setNotes(String.format("Replacement #%d for item %d - %s",
+                        orgItem.getReplacementSequence(),
+                        orgItem.getId(),
+                        orgItem.getReplacementReason()));
+//                addReplacementItem(order, itemsForReplacement, orgItem);
+            } else {
+                invalidItemIds.add(replacementItem.getReplaceItemId());
+            }
+        }
+
+        if (!invalidItemIds.isEmpty()) {
+            throw new InvalidOrderDetailsException("The following items were not found in order " + orderId + ": " + invalidItemIds);
+        }
+
+        OrderSummary updatedOrder = orderSummaryRepository.save(order);
+        orderItemRepository.saveAll(orderItems);
+
+        // 6. Log the replacement
+        log.info("Replaced {} items in order {}. Added {} replacement items",
+                orderItems.size(), orderId, replaceDto.getOrderItemsToReplace().size());
+
+        // 7. TODO: Trigger replacement workflow
+        // 8. TODO: Send notification to customer
+
+        return orderMapper.mapToOrderResponse(updatedOrder);
+    }
+
+
+
+    @Override
+    @Transactional
     public OrderResDto replaceOrderItems(Long orderId, ReplaceOrderItemsReqDto replaceDto) 
         throws InvalidOrderDetailsException {
         
@@ -720,35 +787,6 @@ public class OrderServiceImpl implements OrderService {
             throw new InvalidOrderDetailsException("The following items were not found in order " + orderId + ": " + invalidItemIds);
         }
 
-        // 3. Create a map of original items by ID for quick lookup
-//        Map<Long, OrderItem> originalItemsMap = itemsToReplace.stream()
-//            .collect(Collectors.toMap(OrderItem::getId, item -> item));
-            
-        // 4. Create new replacement items
-
-//        for (OrderItemReqDto itemDto : replaceDto.getNewItems()) {
-//            OrderItem originalItem = originalItemsMap.get(itemDto.getReplaceItemId());
-//
-//            OrderItem item = new OrderItem();
-//            item.setProductId(itemDto.getProductId());
-//            item.setProductName(itemDto.getProductName());
-//            item.setProductSku(itemDto.getSku());
-//            item.setQuantity(itemDto.getQuantity());
-//            item.setUnitPrice(itemDto.getUnitPrice());
-//            item.setItemStatus(OrderItemStatus.ORDERED);
-//            item.setOrderSummary(order);
-//            item.setReplacedItemId(originalItem.getId());
-//            item.setReplacementSequence(originalItem.getReplacementSequence() + 1);
-//            item.setReplacement(true);
-//            item.setReplacementReason(replaceDto.getReplacementReason());
-//            item.setNotes(String.format("Replacement #%d for item %d - %s",
-//                item.getReplacementSequence(),
-//                originalItem.getId(),
-//                replaceDto.getReplacementReason()));
-//
-//            itemsForReplacement.add(item);
-//        }
-
         // 4. Update order status and save
         order.setOrderStatus(OrderStatus.REPLACEMENT_IN_PROGRESS);
         order.getOrderItems().addAll(itemsForReplacement);
@@ -777,7 +815,11 @@ public class OrderServiceImpl implements OrderService {
         item.setProductSku(originalItem.getProductSku());
         item.setQuantity(originalItem.getQuantity());
         item.setUnitPrice(originalItem.getUnitPrice());
-        item.setItemStatus(OrderItemStatus.ORDERED);
+        item.setDiscountAmount(BigDecimal.ZERO);
+        item.setTaxAmount(BigDecimal.ZERO);
+        item.setTotalPrice(BigDecimal.ZERO);
+        item.setReplacement(true);
+        item.setItemStatus(OrderItemStatus.REPLACEMENT_IN_PROGRESS);
         item.setOrderSummary(order);
         item.setReplacedItemId(originalItem.getId());
         item.setReplacementSequence(originalItem.getReplacementSequence() + 1);

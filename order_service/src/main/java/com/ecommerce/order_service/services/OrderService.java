@@ -10,6 +10,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
 import com.ecommerce.order_service.dtos.ShippingDetailsDto;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.Map;
 
@@ -23,6 +25,11 @@ public interface OrderService {
     OrderResDto shipOrder(Long orderId, ShippingDetailsDto shippingDetails) throws InvalidOrderDetailsException;
     OrderResDto deliverOrder(Long orderId, DeliveryDetailsDto deliveryDetails) throws InvalidOrderDetailsException;
     OrderResDto returnOrder(Long orderId) throws InvalidOrderDetailsException;
+
+    @Transactional
+    OrderResDto replaceOrderItemsOverride(Long orderId, ReplaceOrderItemsReqDto replaceDto)
+            throws InvalidOrderDetailsException;
+
     OrderResDto replaceOrderItems(Long orderId, ReplaceOrderItemsReqDto replaceDto) throws InvalidOrderDetailsException;
     OrderResDto replaceOrder(Long orderId, CreateOrderReqDto replacementOrderDto) throws InvalidOrderDetailsException;
     List<OrderItem> getReplacementHistory(Long itemId);

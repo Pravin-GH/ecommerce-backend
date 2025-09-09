@@ -8,7 +8,7 @@ import org.springframework.web.client.RestTemplate;
 @Configuration
 public class ApplicationConfig {
 
-    public static final String PAYMENT_SERVICE_URL = "payment_service/payment";
+    public static final String PAYMENT_SERVICE_URL = "http://payment-service/payment";
 
     @Bean
     @LoadBalanced

@@ -205,7 +205,14 @@ public class OrderController {
             @PathVariable Long orderId,
             @Valid @RequestBody ReplaceOrderItemsReqDto replaceDto) {
         log.info("Received request to replace items for order ID: {}", orderId);
-        return orderService.replaceOrderItems(orderId, replaceDto);
+//        return orderService.replaceOrderItems(orderId, replaceDto);
+        return orderService.replaceOrderItemsOverride(orderId, replaceDto);
+    }
+
+    @PostMapping("/{orderId}/return-order")
+    public OrderResDto returnOrder(@PathVariable Long orderId) {
+        log.info("Received request to return entire order ID: {}", orderId);
+        return orderService.returnOrder(orderId);
     }
 
     @GetMapping("/items/{itemId}/replacement-history")

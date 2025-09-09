@@ -51,7 +51,7 @@ public class OrderItem extends BaseModel {
 @DecimalMin("0.00") @Column(precision = 12, scale = 2)
     private BigDecimal taxAmount = BigDecimal.ZERO;
 
-@DecimalMin("0.01") @Column(nullable = false, precision = 12, scale = 2)
+@DecimalMin("0.00") @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal totalPrice;
 
 // ******* Product Specifications

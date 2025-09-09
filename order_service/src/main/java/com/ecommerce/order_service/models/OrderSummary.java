@@ -43,7 +43,7 @@ public class OrderSummary extends BaseModel {
 @Column(precision = 12, scale = 2)
     private BigDecimal totalShippingCost;
 
-@NotNull @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
+@NotNull @Enumerated(EnumType.STRING) @Column(nullable = false, length = 30)
     private OrderStatus orderStatus;
 
 @Column
