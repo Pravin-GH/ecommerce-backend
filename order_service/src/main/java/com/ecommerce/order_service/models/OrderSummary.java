@@ -176,6 +176,21 @@ public class OrderSummary extends BaseModel {
 @Column
     private BigDecimal refundAmount;
 
+@Column(precision = 12, scale = 2)
+    private BigDecimal amountPaid;
+
+@Column(precision = 12, scale = 2)
+    private BigDecimal totalRefundedAmount;
+
+@Column(length = 255)
+    private String receiptUrl;
+
+@Column(length = 20)
+    private String paymentProvider; // e.g., STRIPE
+
+@Column(length = 255)
+    private String providerTransactionId; // PI/charge id
+
 /*
     @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     @JoinColumn(name = "delivery_address_id", referencedColumnName = "id")

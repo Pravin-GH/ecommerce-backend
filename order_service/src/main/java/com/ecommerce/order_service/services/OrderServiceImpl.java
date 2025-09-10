@@ -972,14 +972,54 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public void updatePaymentStatus(PaymentStatusReqDto paymentStatusReqDto) throws InvalidOrderDetailsException {
-        orderSummaryRepository.findById(paymentStatusReqDto.getOrderId())
-                .ifPresentOrElse(order -> {
-                    order.setPaymentStatus(paymentStatusReqDto.getNewPaymentStatus());
-                    order.setOrderStatus(OrderStatus.PAID);
-                    orderSummaryRepository.save(order);
-                },
-                        () -> { throw new InvalidOrderDetailsException("Order not found with ID: " + paymentStatusReqDto.getOrderId());
-                });
+        if (paymentStatusReqDto == null || paymentStatusReqDto.getOrderId() == null) {
+            throw new InvalidOrderDetailsException("Invalid payment status payload");
+        }
+        OrderSummary order = orderSummaryRepository.findById(paymentStatusReqDto.getOrderId())
+                .orElseThrow(() -> new InvalidOrderDetailsException("Order not found with ID: " + paymentStatusReqDto.getOrderId()));
+
+        // Set basic fields
+        if (paymentStatusReqDto.getNewPaymentStatus() != null) {
+            order.setPaymentStatus(paymentStatusReqDto.getNewPaymentStatus());
+            order.setPaymentStatusDate(paymentStatusReqDto.getPaymentStatusUpdatedAt() != null ?
+                    paymentStatusReqDto.getPaymentStatusUpdatedAt() : LocalDateTime.now());
+        }
+        if (paymentStatusReqDto.getPaymentMethod() != null) {
+            order.setPaymentMethod(paymentStatusReqDto.getPaymentMethod());
+        }
+        if (paymentStatusReqDto.getCurrency() != null) {
+            order.setCurrency(paymentStatusReqDto.getCurrency());
+        }
+        if (paymentStatusReqDto.getPaymentId() != null) {
+            order.setPaymentId(paymentStatusReqDto.getPaymentId());
+        }
+        if (paymentStatusReqDto.getProviderTransactionId() != null) {
+            order.setPaymentTransactionId(paymentStatusReqDto.getProviderTransactionId());
+            order.setProviderTransactionId(paymentStatusReqDto.getProviderTransactionId());
+        }
+        if (paymentStatusReqDto.getPaymentProvider() != null) {
+            order.setPaymentProvider(paymentStatusReqDto.getPaymentProvider());
+        }
+        if (paymentStatusReqDto.getReceiptUrl() != null) {
+            order.setReceiptUrl(paymentStatusReqDto.getReceiptUrl());
+        }
+        if (paymentStatusReqDto.getAmountPaid() != null) {
+            order.setAmountPaid(paymentStatusReqDto.getAmountPaid());
+        }
+        if (paymentStatusReqDto.getTotalRefundedAmount() != null) {
+            // accumulate if already present
+            BigDecimal prev = order.getTotalRefundedAmount() != null ? order.getTotalRefundedAmount() : BigDecimal.ZERO;
+            order.setTotalRefundedAmount(prev.add(paymentStatusReqDto.getTotalRefundedAmount()));
+        }
+
+        // If captured, consider marking order as PAID
+        if (order.getPaymentStatus() == PaymentStatus.CAPTURED) {
+            order.setOrderStatus(OrderStatus.PAID);
+        }
+        // If refunded fully, you may want to mark as REFUNDED or leave orderStatus unchanged
+        // Persist
+        order.setUpdatedAt(LocalDateTime.now());
+        orderSummaryRepository.save(order);
     }
 
     @Override
