@@ -67,7 +67,7 @@ public class OrderAddress extends BaseModel {
         @NotNull(message = "Pincode Id is required")
     private Long zipId;
 
-        @Column(nullable = false, length = 2)
+        @Column(nullable = false)//, length = 2)
         @NotBlank(message = "Country code is required")
 //        @Size(min = 2, max = 2, message = "Country code must be 2 characters (ISO 3166-1 alpha-2)")
     private String country;

@@ -70,7 +70,7 @@ public class OrderServiceImpl implements OrderService {
             OrderSummary order = new OrderSummary();
             order.setOrderNumber(OrderNumberGenerator.generateOrderNumber());
             order.setUserId(createOrderReqDto.getUserId());
-            order.setOrderStatus(OrderStatus.CREATED);
+            order.setOrderStatus(OrderStatus.SUBMITTED);
             order.setTotalItems((long) createOrderReqDto.getItems().size());
             order.setTotalOrderAmount(BigDecimal.ZERO);
             order.setPaymentStatus(PaymentStatus.PENDING);
@@ -639,7 +639,7 @@ public class OrderServiceImpl implements OrderService {
         replacementOrder.setShippingAddress(originalOrder.getShippingAddress());
         replacementOrder.setShippingAddressId(originalOrder.getShippingAddressId());
         replacementOrder.setParentOrderId(orderId); // Reference to original order
-        replacementOrder.setOrderStatus(OrderStatus.CREATED);
+        replacementOrder.setOrderStatus(OrderStatus.SUBMITTED);
         replacementOrder.setPaymentMethod(originalOrder.getPaymentMethod());
         replacementOrder.setNotes("Replacement for order #" + originalOrder.getOrderNumber());
         

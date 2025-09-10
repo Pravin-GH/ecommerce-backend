@@ -4,12 +4,18 @@ import lombok.Getter;
 
 @Getter
 public enum OrderStatus {
-    CREATED, //created but not yet confirmed
+    SUBMITTED, //created but not yet confirmed
     CONFIRMED, //confirmed by the system
     PAID, //payment done but not yet shipped
+    PAYMENT_FAILED,
     PROCESSING,
+    AWAITING_PICK_UP,
+    PICKED_UP,
     SHIPPED,
+    IN_TRANSIT,
     DELIVERED,
+    DELIVERY_RE_ATTEMPT,
+    DELIVERY_FAILED,
     CANCELLED, //cancelled by the customer or system
     RETURNED, //returned by the customer and refund processed
     ON_HOLD,
@@ -34,7 +40,7 @@ public enum OrderStatus {
         }
 
         return switch (this) {
-            case CREATED -> newStatus == CONFIRMED || newStatus == CANCELLED || newStatus == FAILED;
+            case SUBMITTED -> newStatus == CONFIRMED || newStatus == CANCELLED || newStatus == FAILED;
             case CONFIRMED -> newStatus == PAID || newStatus == CANCELLED || newStatus == ON_HOLD || newStatus == FAILED;
             case PAID -> newStatus == SHIPPED || newStatus == CANCELLED || newStatus == FAILED;
             case SHIPPED -> newStatus == DELIVERED || newStatus == RETURNED || newStatus == FAILED;
@@ -46,7 +52,7 @@ public enum OrderStatus {
 
 /*
         switch (this) {
-            case CREATED:
+            case SUBMITTED:
                 return newStatus == CONFIRMED || newStatus == CANCELLED || newStatus == FAILED;
             case CONFIRMED:
                 return newStatus == PAID || newStatus == CANCELLED || newStatus == ON_HOLD || newStatus == FAILED;
