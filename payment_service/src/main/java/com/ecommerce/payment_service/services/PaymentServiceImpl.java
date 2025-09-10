@@ -29,14 +29,19 @@ import java.util.Optional;
 public class PaymentServiceImpl implements PaymentService {
     private final PaymentGateway paymentGateway;
     private final PaymentDetailsRepository paymentDetailsRepository;
+    private final RestTemplate restTemplate;
 
     @Value("${stripe.webhook-secret:}")
     private String stripeWebhookSecret;
 
+    @Value("${order.service.url:}")
+    private String orderServiceUrlProp;
+
     @Autowired
-    public PaymentServiceImpl(PaymentGateway paymentGateway, PaymentDetailsRepository paymentDetailsRepository) {
+    public PaymentServiceImpl(PaymentGateway paymentGateway, PaymentDetailsRepository paymentDetailsRepository, RestTemplate restTemplate) {
         this.paymentGateway = paymentGateway;
         this.paymentDetailsRepository = paymentDetailsRepository;
+        this.restTemplate = restTemplate;
     }
 
     @Override
@@ -153,11 +158,49 @@ public class PaymentServiceImpl implements PaymentService {
             }
             details.setWebhookLastEventId(eventId);
             details.setWebhookLastSeenAt(LocalDateTime.now());
+
+            // Enrich with latest charge details (receipt/card/fees) if PI known
+            try {
+                if (paymentIntentId != null) {
+                    PaymentIntent piFull = PaymentIntent.retrieve(paymentIntentId);
+                    String latestChargeId = piFull.getLatestCharge();
+                    if (latestChargeId != null) {
+                        Charge ch = Charge.retrieve(latestChargeId);
+                        details.setChargeId(ch.getId());
+                        details.setReceiptUrl(ch.getReceiptUrl());
+                        details.setBalanceTransactionId(ch.getBalanceTransaction());
+                        try {
+                            Charge.PaymentMethodDetails pmd = ch.getPaymentMethodDetails();
+                            if (pmd != null && pmd.getCard() != null) {
+                                details.setCardBrand(pmd.getCard().getBrand());
+                                details.setCardLast4(pmd.getCard().getLast4());
+                            }
+                        } catch (Exception ignored) {}
+                        try {
+                            if (ch.getBalanceTransaction() != null) {
+                                BalanceTransaction bt = BalanceTransaction.retrieve(ch.getBalanceTransaction());
+                                if (bt.getFee() != null) details.setFeeAmount(BigDecimal.valueOf(bt.getFee() / 100.0d));
+                                details.setFeeCurrency(bt.getCurrency());
+                                if (bt.getNet() != null) details.setNetAmount(BigDecimal.valueOf(bt.getNet() / 100.0d));
+                                details.setNetCurrency(bt.getCurrency());
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+            } catch (Exception enrichEx) {
+                log.warn("Could not enrich session with charge details: {}", enrichEx.getMessage());
+            }
+
             details.setUpdatedAt(LocalDateTime.now());
             paymentDetailsRepository.save(details);
-
-            // Push summary to order-service
-            pushToOrderService(details);
+            // Do not push from session; charge.succeeded will push with receipt and final amounts
+            log.info("Not pushing to order-service for order {} on session event; will push on charge.succeeded", details.getOrderId());
+            // Push only when we have a receipt (prevents duplicate pushes from PI/Session events)
+            if (details.getReceiptUrl() != null && !details.getReceiptUrl().isBlank()) {
+                pushToOrderService(details);
+            } else {
+                log.info("Skipping order-service push for order {} (no receipt yet)", details.getOrderId());
+            }
 
             log.info("Upserted PaymentDetails from session: orderId={}, txn={}, status={}", details.getOrderId(), transactionId, details.getPaymentStatus());
         } catch (Exception e) {
@@ -207,13 +250,40 @@ public class PaymentServiceImpl implements PaymentService {
             }
             details.setWebhookLastEventId(eventId);
             details.setWebhookLastSeenAt(LocalDateTime.now());
+
+            // Enrich with latest charge details
+            try {
+                String latestChargeId = pi.getLatestCharge();
+                if (latestChargeId != null) {
+                    Charge ch = Charge.retrieve(latestChargeId);
+                    details.setChargeId(ch.getId());
+                    details.setReceiptUrl(ch.getReceiptUrl());
+                    details.setBalanceTransactionId(ch.getBalanceTransaction());
+                    try {
+                        Charge.PaymentMethodDetails pmd = ch.getPaymentMethodDetails();
+                        if (pmd != null && pmd.getCard() != null) {
+                            details.setCardBrand(pmd.getCard().getBrand());
+                            details.setCardLast4(pmd.getCard().getLast4());
+                        }
+                    } catch (Exception ignored) {}
+                    try {
+                        if (ch.getBalanceTransaction() != null) {
+                            BalanceTransaction bt = BalanceTransaction.retrieve(ch.getBalanceTransaction());
+                            if (bt.getFee() != null) details.setFeeAmount(BigDecimal.valueOf(bt.getFee() / 100.0d));
+                            details.setFeeCurrency(bt.getCurrency());
+                            if (bt.getNet() != null) details.setNetAmount(BigDecimal.valueOf(bt.getNet() / 100.0d));
+                            details.setNetCurrency(bt.getCurrency());
+                        }
+                    } catch (Exception ignored) {}
+                }
+            } catch (Exception enrichEx) {
+                log.warn("Could not enrich PI with charge details: {}", enrichEx.getMessage());
+            }
+
             details.setUpdatedAt(LocalDateTime.now());
             paymentDetailsRepository.save(details);
-
-            // Push summary to order-service
-            pushToOrderService(details);
-
-            log.info("Upserted PaymentDetails from PI: orderId={}, txn={}, status={}", details.getOrderId(), paymentIntentId, details.getPaymentStatus());
+            // Do not push from PI; charge.succeeded will push with receipt and final amounts
+            log.info("Not pushing to order-service for order {} on PI event; will push on charge.succeeded", details.getOrderId());
         } catch (Exception e) {
             log.error("Failed to handle payment_intent update: {}", e.getMessage(), e);
         }
@@ -290,7 +360,7 @@ public class PaymentServiceImpl implements PaymentService {
             details.setUpdatedAt(LocalDateTime.now());
             paymentDetailsRepository.save(details);
 
-            // Push summary to order-service
+            // Always push on charge.succeeded (has receiptUrl and final amounts)
             pushToOrderService(details);
 
             log.info("Upserted PaymentDetails from charge: orderId={}, pi={}, charge={}, status={} ", details.getOrderId(), paymentIntentId, chargeId, details.getPaymentStatus());
@@ -312,12 +382,12 @@ public class PaymentServiceImpl implements PaymentService {
             body.put("amountPaid", details.getAmount() != null ? BigDecimal.valueOf(details.getAmount()) : null);
             body.put("receiptUrl", details.getReceiptUrl());
             body.put("paymentStatusUpdatedAt", LocalDateTime.now());
-            // If refund recorded, push cumulative/last amount
             body.put("totalRefundedAmount", details.getRefundAmount());
 
-            String url = PaymentConfig.ORDER_SERVICE_URL + "/payment";
-            new RestTemplate().postForLocation(url, body);
-            log.info("Pushed payment status to order-service for order {}", details.getOrderId());
+            String base = (orderServiceUrlProp != null && !orderServiceUrlProp.isBlank()) ? orderServiceUrlProp : PaymentConfig.ORDER_SERVICE_URL;
+            String url = base.endsWith("/payment") ? base : (base.endsWith("/") ? base + "payment" : base + "/payment");
+            restTemplate.postForLocation(url, body);
+            log.info("Pushed payment status to order-service {} for order {}", url, details.getOrderId());
         } catch (Exception ex) {
             log.error("Failed to push payment status to order-service for order {}: {}", details.getOrderId(), ex.getMessage());
         }
