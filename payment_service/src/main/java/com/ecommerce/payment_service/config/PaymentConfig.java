@@ -8,7 +8,9 @@ import org.springframework.context.annotation.Configuration;
 
 //@Configuration
 public class PaymentConfig {
-    
+
+    public static final String ORDER_SERVICE_URL = "http://order-service/orders";
+
     @Value("${stripe.apikey:}")
     private String stripeApiKey;
     

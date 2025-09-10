@@ -124,14 +124,14 @@ public class StripeAdapter implements PaymentGateway {
 
         PaymentLink paymentLink = PaymentLink.create(linkParams);
 
-        // Persist a pending payment record so later we can resolve PI/Charge via webhook or session listing
+        // Persist a pending payment record
         try {
             String plinkId = paymentLink.getId(); // e.g., plink_...
             Optional<PaymentDetails> existing = paymentDetailsRepository.findByTransactionId(plinkId);
             PaymentDetails details = existing.orElseGet(PaymentDetails::new);
             details.setOrderId(orderId);
             details.setTransactionId(plinkId);
-            // Synthesize a stable internal paymentId if new
+            details.setPaymentLinkId(plinkId);
             if (details.getPaymentId() == null) {
                 details.setPaymentId((long) Math.abs(plinkId.hashCode()));
             }
@@ -140,7 +140,7 @@ public class StripeAdapter implements PaymentGateway {
             details.setPaymentGateway("STRIPE");
             details.setPaymentLink(paymentLink.getUrl());
             details.setPaymentLinkDate(LocalDateTime.now());
-            details.setPaymentLinkExpiryDate(null); // Payment Links are typically reusable; no explicit expiry
+            details.setPaymentLinkExpiryDate(null);
             if (paymentOrderDetailsReqDto.getTotal() != null) {
                 details.setAmount(paymentOrderDetailsReqDto.getTotal().doubleValue());
             }
@@ -335,19 +335,14 @@ public class StripeAdapter implements PaymentGateway {
             }
             if (target == null) {
                 // Create minimal record if nothing found and we have orderId or PI
-                target = new PaymentDetails();
-                if (refundReqDto.getOrderId() != null) target.setOrderId(refundReqDto.getOrderId());
-                if (paymentIntentId != null) target.setTransactionId(paymentIntentId);
-                if (target.getPaymentId() == null && (target.getTransactionId() != null)) {
-                    target.setPaymentId((long) Math.abs(target.getTransactionId().hashCode()));
-                }
-                // Ensure required fields
-                target.setPaymentMethod("STRIPE_LINK");
-                target.setPaymentGateway("STRIPE");
-                if (target.getOrderId() != null && target.getTransactionId() != null) {
-                    // ok to insert
-                } else {
-                    target = null; // don't attempt insert without basics
+                if (refundReqDto.getOrderId() != null && paymentIntentId != null) {
+                    target = new PaymentDetails();
+                    target.setOrderId(refundReqDto.getOrderId());
+                    target.setTransactionId(paymentIntentId);
+                    target.setPaymentIntentId(paymentIntentId);
+                    target.setPaymentMethod("STRIPE_LINK");
+                    target.setPaymentGateway("STRIPE");
+                    target.setPaymentId((long) Math.abs(paymentIntentId.hashCode()));
                 }
             }
             if (target != null) {
@@ -359,10 +354,15 @@ public class StripeAdapter implements PaymentGateway {
                             LocalDateTime.ofInstant(Instant.ofEpochSecond(created), ZoneId.systemDefault()) : LocalDateTime.now();
                 } catch (Exception e) { rDate = LocalDateTime.now(); }
                 target.setRefundDate(rDate);
-                // Store Stripe refund id as refundTransactionId (schema has only this column)
                 target.setRefundTransactionId(refund.getId());
-                // Optionally set reason
-                target.setRefundReason("REQUESTED_BY_CUSTOMER");
+                // amounts and currency
+                try {
+                    if (refund.getAmount() != null) {
+                        target.setRefundAmount(BigDecimal.valueOf(refund.getAmount() / 100.0d));
+                    }
+                } catch (Exception ignored) {}
+                target.setRefundCurrency(refund.getCurrency());
+                target.setRefundBalanceTransactionId(refund.getBalanceTransaction());
                 // Mark status
                 target.setPaymentStatus(PaymentStatus.REFUNDED);
                 target.setUpdatedAt(LocalDateTime.now());

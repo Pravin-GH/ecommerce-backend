@@ -5,11 +5,10 @@ import com.ecommerce.payment_service.payment_gateway.PaymentGateway;
 import com.ecommerce.payment_service.repositories.PaymentDetailsRepository;
 import com.ecommerce.payment_service.models.PaymentDetails;
 import com.ecommerce.payment_service.models.PaymentStatus;
+import com.ecommerce.payment_service.config.PaymentConfig;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
-import com.stripe.model.Event;
-import com.stripe.model.EventDataObjectDeserializer;
-import com.stripe.model.PaymentIntent;
+import com.stripe.model.*;
 import com.stripe.model.checkout.Session;
 import com.stripe.net.Webhook;
 import lombok.extern.slf4j.Slf4j;
@@ -17,8 +16,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -92,14 +94,15 @@ public class PaymentServiceImpl implements PaymentService {
 
         Object obj = deserializer.getObject().get();
         switch (type) {
-            case "checkout.session.completed" -> handleCheckoutSessionCompleted((Session) obj);
-            case "payment_intent.succeeded" -> handlePaymentIntentUpdate((PaymentIntent) obj, PaymentStatus.CAPTURED);
-            case "payment_intent.payment_failed" -> handlePaymentIntentUpdate((PaymentIntent) obj, PaymentStatus.FAILED);
+            case "checkout.session.completed" -> handleCheckoutSessionCompleted((Session) obj, event.getId());
+            case "payment_intent.succeeded" -> handlePaymentIntentUpdate((PaymentIntent) obj, PaymentStatus.CAPTURED, event.getId());
+            case "payment_intent.payment_failed" -> handlePaymentIntentUpdate((PaymentIntent) obj, PaymentStatus.FAILED, event.getId());
+            case "charge.succeeded" -> handleChargeSucceeded((Charge) obj, event.getId());
             default -> log.debug("Unhandled Stripe event type: {}", type);
         }
     }
 
-    private void handleCheckoutSessionCompleted(Session session) {
+    private void handleCheckoutSessionCompleted(Session session, String eventId) {
         try {
             String paymentIntentId = session.getPaymentIntent();
             String sessionId = session.getId();
@@ -121,15 +124,17 @@ public class PaymentServiceImpl implements PaymentService {
                     paymentDetailsRepository.findByOrderId(orderIdRef).orElseGet(PaymentDetails::new) : new PaymentDetails());
 
             boolean isNew = (details.getId() == null);
-
             // If this would be a brand new row and we still don't know orderId, skip to avoid DB not-null violation
             if (isNew && orderIdRef == null) {
-                log.warn("Skipping persist for session event: missing orderId metadata; will rely on later events. txn={}", transactionId);
+                log.warn("Skipping persist for session event: missing orderId metadata; txn={}", transactionId);
                 return;
             }
 
             if (orderIdRef != null) details.setOrderId(orderIdRef);
             details.setTransactionId(transactionId);
+            details.setCheckoutSessionId(sessionId);
+            if (paymentIntentId != null) details.setPaymentIntentId(paymentIntentId);
+            details.setCustomerId(session.getCustomer());
             if (details.getPaymentId() == null) {
                 details.setPaymentId((long) Math.abs(transactionId.hashCode()));
             }
@@ -146,8 +151,13 @@ public class PaymentServiceImpl implements PaymentService {
             if (details.getPaymentRequestDate() == null) {
                 details.setPaymentRequestDate(LocalDateTime.now());
             }
+            details.setWebhookLastEventId(eventId);
+            details.setWebhookLastSeenAt(LocalDateTime.now());
             details.setUpdatedAt(LocalDateTime.now());
             paymentDetailsRepository.save(details);
+
+            // Push summary to order-service
+            pushToOrderService(details);
 
             log.info("Upserted PaymentDetails from session: orderId={}, txn={}, status={}", details.getOrderId(), transactionId, details.getPaymentStatus());
         } catch (Exception e) {
@@ -155,7 +165,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
     }
 
-    private void handlePaymentIntentUpdate(PaymentIntent pi, PaymentStatus status) {
+    private void handlePaymentIntentUpdate(PaymentIntent pi, PaymentStatus status, String eventId) {
         try {
             String paymentIntentId = pi.getId();
             Map<String, String> md = pi.getMetadata();
@@ -178,6 +188,7 @@ public class PaymentServiceImpl implements PaymentService {
 
             if (orderIdRef != null) details.setOrderId(orderIdRef);
             details.setTransactionId(paymentIntentId);
+            details.setPaymentIntentId(paymentIntentId);
             if (details.getPaymentId() == null) {
                 details.setPaymentId((long) Math.abs(paymentIntentId.hashCode()));
             }
@@ -194,12 +205,121 @@ public class PaymentServiceImpl implements PaymentService {
             if (details.getPaymentRequestDate() == null) {
                 details.setPaymentRequestDate(LocalDateTime.now());
             }
+            details.setWebhookLastEventId(eventId);
+            details.setWebhookLastSeenAt(LocalDateTime.now());
             details.setUpdatedAt(LocalDateTime.now());
             paymentDetailsRepository.save(details);
+
+            // Push summary to order-service
+            pushToOrderService(details);
 
             log.info("Upserted PaymentDetails from PI: orderId={}, txn={}, status={}", details.getOrderId(), paymentIntentId, details.getPaymentStatus());
         } catch (Exception e) {
             log.error("Failed to handle payment_intent update: {}", e.getMessage(), e);
+        }
+    }
+
+    private void handleChargeSucceeded(Charge charge, String eventId) {
+        try {
+            String chargeId = charge.getId();
+            String paymentIntentId = charge.getPaymentIntent();
+            String balanceTxnId = charge.getBalanceTransaction();
+            String customerId = charge.getCustomer();
+            String receiptUrl = charge.getReceiptUrl();
+
+            Optional<PaymentDetails> byPi = paymentDetailsRepository.findByTransactionId(paymentIntentId);
+            PaymentDetails details = byPi.orElseGet(PaymentDetails::new);
+
+            // If completely new and we lack orderId, try metadata
+            Long orderId = null;
+            Map<String, String> md = charge.getMetadata();
+            if (md != null && md.get("orderId") != null) {
+                try { orderId = Long.parseLong(md.get("orderId")); } catch (NumberFormatException ignored) {}
+            }
+            if (details.getId() == null && orderId != null) {
+                details = paymentDetailsRepository.findByOrderId(orderId).orElse(details);
+            }
+            if (orderId != null && details.getOrderId() == null) {
+                details.setOrderId(orderId);
+            }
+
+            if (paymentIntentId != null) {
+                details.setTransactionId(paymentIntentId);
+                details.setPaymentIntentId(paymentIntentId);
+            }
+            details.setChargeId(chargeId);
+            details.setBalanceTransactionId(balanceTxnId);
+            details.setCustomerId(customerId);
+            details.setReceiptUrl(receiptUrl);
+
+            // Card details (non-PCI)
+            try {
+                Charge.PaymentMethodDetails pmd = charge.getPaymentMethodDetails();
+                if (pmd != null && pmd.getCard() != null) {
+                    details.setCardBrand(pmd.getCard().getBrand());
+                    details.setCardLast4(pmd.getCard().getLast4());
+                }
+            } catch (Exception ignored) {}
+
+            // Amount/currency
+            if (charge.getAmount() != null) {
+                details.setAmount(charge.getAmount() / 100.0d);
+            }
+            details.setCurrency(charge.getCurrency());
+
+            // Fee/net from balance transaction (optional)
+            try {
+                if (balanceTxnId != null) {
+                    BalanceTransaction bt = BalanceTransaction.retrieve(balanceTxnId);
+                    if (bt != null) {
+                        if (bt.getFee() != null) details.setFeeAmount(java.math.BigDecimal.valueOf(bt.getFee() / 100.0d));
+                        details.setFeeCurrency(bt.getCurrency());
+                        if (bt.getNet() != null) details.setNetAmount(java.math.BigDecimal.valueOf(bt.getNet() / 100.0d));
+                        details.setNetCurrency(bt.getCurrency());
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            if (details.getPaymentMethod() == null) details.setPaymentMethod("STRIPE");
+            details.setPaymentGateway("STRIPE");
+            details.setPaymentStatus(PaymentStatus.CAPTURED);
+            details.setProcessedAt(LocalDateTime.now());
+            if (details.getPaymentRequestDate() == null) details.setPaymentRequestDate(LocalDateTime.now());
+            details.setWebhookLastEventId(eventId);
+            details.setWebhookLastSeenAt(LocalDateTime.now());
+            details.setUpdatedAt(LocalDateTime.now());
+            paymentDetailsRepository.save(details);
+
+            // Push summary to order-service
+            pushToOrderService(details);
+
+            log.info("Upserted PaymentDetails from charge: orderId={}, pi={}, charge={}, status={} ", details.getOrderId(), paymentIntentId, chargeId, details.getPaymentStatus());
+        } catch (Exception e) {
+            log.error("Failed to handle charge.succeeded: {}", e.getMessage(), e);
+        }
+    }
+
+    private void pushToOrderService(PaymentDetails details) {
+        try {
+            if (details == null || details.getOrderId() == null) return;
+            Map<String, Object> body = new HashMap<>();
+            body.put("orderId", details.getOrderId());
+            body.put("paymentId", details.getPaymentId());
+            body.put("newPaymentStatus", details.getPaymentStatus() != null ? details.getPaymentStatus().name() : null);
+            body.put("providerTransactionId", details.getTransactionId());
+            body.put("paymentProvider", "STRIPE");
+            body.put("currency", details.getCurrency());
+            body.put("amountPaid", details.getAmount() != null ? BigDecimal.valueOf(details.getAmount()) : null);
+            body.put("receiptUrl", details.getReceiptUrl());
+            body.put("paymentStatusUpdatedAt", LocalDateTime.now());
+            // If refund recorded, push cumulative/last amount
+            body.put("totalRefundedAmount", details.getRefundAmount());
+
+            String url = PaymentConfig.ORDER_SERVICE_URL + "/payment";
+            new RestTemplate().postForLocation(url, body);
+            log.info("Pushed payment status to order-service for order {}", details.getOrderId());
+        } catch (Exception ex) {
+            log.error("Failed to push payment status to order-service for order {}: {}", details.getOrderId(), ex.getMessage());
         }
     }
 }
