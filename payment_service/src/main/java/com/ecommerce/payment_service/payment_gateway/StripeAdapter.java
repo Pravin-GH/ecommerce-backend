@@ -1,9 +1,6 @@
 package com.ecommerce.payment_service.payment_gateway;
 
-import com.ecommerce.payment_service.dtos.PaymentOrderDetailsReqDto;
-import com.ecommerce.payment_service.dtos.PaymentStatusDto;
-import com.ecommerce.payment_service.dtos.RefundReqDto;
-import com.ecommerce.payment_service.dtos.RefundResDto;
+import com.ecommerce.payment_service.dtos.*;
 import com.ecommerce.payment_service.models.PaymentStatus;
 import com.ecommerce.payment_service.repositories.PaymentDetailsRepository;
 import com.ecommerce.payment_service.models.PaymentDetails;
@@ -62,8 +59,15 @@ public class StripeAdapter implements PaymentGateway {
         // Set API key for safety
         Stripe.apiKey = this.apiKey;
 
+        String productNames = "";
+
+        for(PaymentOrderDetailsReqDto.OrderItemReqDto item: paymentOrderDetailsReqDto.getItems()) {
+        	productNames += ", " + item.getProductName();
+        }
+
         ProductCreateParams productParams = ProductCreateParams.builder()
-                .setName("Order Id: " + orderId + " OrderNumber: " + paymentOrderDetailsReqDto.getOrderNumber() + " Phone: " + phone)
+//                .setName("Order Id: " + orderId + " OrderNumber: " + paymentOrderDetailsReqDto.getOrderNumber() + " Phone: " + phone)
+                .setName("OrderNumber # " + paymentOrderDetailsReqDto.getOrderNumber() + " Product: " + productNames)
                 .setType(ProductCreateParams.Type.GOOD)
                 .build();
 
