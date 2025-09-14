@@ -20,6 +20,9 @@ public class OrderItemReqDto {
 
     @NotBlank(message = "Product name is required")
     private String productName;
+
+    @NotBlank(message = "Product image URL is required")
+    private String productImageUrl;
     
     @NotBlank(message = "Product SKU is required")
     private String sku;
@@ -38,4 +41,5 @@ public class OrderItemReqDto {
     
     private Long replaceItemId; // For replacements, to track which item is being replaced
     private String replacementReason; // Reason for replacement
+
 }
