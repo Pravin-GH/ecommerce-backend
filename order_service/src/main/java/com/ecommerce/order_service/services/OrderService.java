@@ -30,6 +30,10 @@ public interface OrderService {
     OrderResDto replaceOrderItemsOverride(Long orderId, ReplaceOrderItemsReqDto replaceDto)
             throws InvalidOrderDetailsException;
 
+    @Transactional
+    OrderResDto replaceOrderItemsWithNewOrder(Long orderId, ReplaceOrderItemsReqDto replaceDto)
+            throws InvalidOrderDetailsException;
+
     OrderResDto replaceOrderItems(Long orderId, ReplaceOrderItemsReqDto replaceDto) throws InvalidOrderDetailsException;
     OrderResDto replaceOrder(Long orderId, CreateOrderReqDto replacementOrderDto) throws InvalidOrderDetailsException;
     List<OrderItem> getReplacementHistory(Long itemId);

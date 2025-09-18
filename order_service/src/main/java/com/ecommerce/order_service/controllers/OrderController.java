@@ -3,7 +3,6 @@ package com.ecommerce.order_service.controllers;
 import com.ecommerce.order_service.dtos.*;
 import com.ecommerce.order_service.exceptions.InvalidDetailsException;
 import com.ecommerce.order_service.exceptions.InvalidOrderDetailsException;
-import com.ecommerce.order_service.exceptions.OrderNotFoundException;
 import com.ecommerce.order_service.mappers.AddressMapper;
 import com.ecommerce.order_service.models.OrderAddress;
 import com.ecommerce.order_service.models.OrderItem;
@@ -17,7 +16,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -37,40 +35,28 @@ public class OrderController {
         this.orderService = orderService;
     }
 
-/*
-    // Cache of ISO-3166 alpha-2 country codes for fast validation
-    private static final Set<String> ISO2_COUNTRIES = new HashSet<>(Arrays.asList(Locale.getISOCountries()));
 
-    // Normalize incoming country code to ISO-3166 alpha-2 (2 letters). Returns null if invalid.
-    private String normalizeToIso2(String code) {
-        if (!StringUtils.hasText(code)) return null;
-        String c = code.trim().toUpperCase(Locale.ROOT);
-        if (c.length() == 2) {
-            return ISO2_COUNTRIES.contains(c) ? c : null;
-        }
-        if (c.length() == 3) {
-            // Try map alpha-3 to alpha-2
-            for (String iso2 : ISO2_COUNTRIES) {
-                try {
-                    Locale loc = new Locale("", iso2);
-                    if (c.equalsIgnoreCase(loc.getISO3Country())) {
-                        return iso2;
-                    }
-                } catch (MissingResourceException ignored) {
-                }
-            }
-            return null;
-        }
-        return null;
-    }
-*/
+/*
+ * ************************** ORDER ACTIONS *****************************
+ * Create, Update Status, Cancel, Replace full/partial Items, Return Partial Items, Return full Order
+ * ************************** PAYMENT ACTIONS **************************
+ * Update Payment Status (webhook - payment service call when Stripe updates received), Get Payment Status
+
+ * ************************** ORDER DETAILS *****************************
+ * By OrderId, By OrderNo, By UserId (with/without pagination), Check if user purchased product(s)
+
+ * ************************* REPLACEMENT DETAILS ************************
+ * Order Item Replacement History, all Replacements for an Order
+
+ ************************** SHIPPING ADDRESS ****************************
+ * Get User Addresses, Add User/Shipping Address, Update User Address
+ *
+ */
+
+// ************************* CREATE ORDER
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-//    @Operation(summary = "Create a new order",
-//              description = "Creates a new order with the provided items")
-//    @ApiResponse(responseCode = "201", description = "Order created successfully")
-//    @ApiResponse(responseCode = "400", description = "Invalid order details")
     public CreateOrderResDto createOrder(@Valid @RequestBody CreateOrderReqDto createOrderReqDto) throws InvalidOrderDetailsException {
         log.info("Received request to create new order for user: {}", createOrderReqDto.getUserId());
         log.debug("Order details: {}", createOrderReqDto);
@@ -83,28 +69,32 @@ public class OrderController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid shippingAddress.id");
         }
 
-        // Pre-validate that both address IDs exist for this user to avoid FK violations
-        final Long uid;
+// address IDs exists?
+        Long userId;
         try {
-            uid = Long.valueOf(createOrderReqDto.getUserId());
+            userId = Long.valueOf(createOrderReqDto.getUserId());
         } catch (NumberFormatException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid userId: " + createOrderReqDto.getUserId());
         }
         try {
-            List<OrderAddress> userAddrs = orderService.getUserAddresses(uid);
-            Set<Long> ownedAddrIds = new HashSet<>();
-            if (userAddrs != null) {
-                for (OrderAddress a : userAddrs) {
-                    if (a != null && a.getId() != null) ownedAddrIds.add(a.getId());
+            List<OrderAddress> userAddresses = orderService.getUserAddresses(userId);
+            Set<Long> ownedAddressIds = new HashSet<>();
+            if (userAddresses != null) {
+                for (OrderAddress orderAddress : userAddresses) {
+                    if (orderAddress != null && orderAddress.getId() != null) ownedAddressIds.add(orderAddress.getId());
                 }
             }
-//            if (!ownedAddrIds.contains(billId)) {
-//                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-//                        "Billing address id " + billId + " not found for user " + uid);
-//            }
-            if (!ownedAddrIds.contains(shipId)) {
+/*
+// Validation is removed as per design using User Address as billing address, only id is shored in Order Service
+//ToDo: to check if to allow billing addresses to be created & saved in Order Service
+            if (!ownedAddressIds.contains(billId)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Shipping address id " + shipId + " not found for user " + uid);
+                        "Billing address id " + billId + " not found for user " + uid);
+            }
+*/
+            if (!ownedAddressIds.contains(shipId)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Shipping address id " + shipId + " not found for user " + userId);
             }
         } catch (InvalidDetailsException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unable to validate user addresses: " + e.getMessage(), e);
@@ -113,9 +103,10 @@ public class OrderController {
         log.info("Creating order for user {} with billingAddressId={} and shippingAddressId={}",
                 createOrderReqDto.getUserId(), billId, shipId);
 
-        // Delegate to service; service should link by id only (no address persist)
         return orderService.createOrder(createOrderReqDto);
     }
+
+// ************************* UPDATE ORDER STATUS
 
     @PatchMapping("/{orderId}")
     public OrderResDto updateOrderStatus(
@@ -125,17 +116,58 @@ public class OrderController {
         return orderService.updateOrderStatus(orderId, status);
     }
 
+// ************************** CANCEL ORDER
+
     @DeleteMapping("/{orderId}")
-//    @ResponseStatus(HttpStatus.OK)
-//    @Operation(summary = "Cancel an order",
-//              description = "Cancels an existing order if it's in a cancellable state")
-//    @ApiResponse(responseCode = "200", description = "Order cancelled successfully")
-//    @ApiResponse(responseCode = "400", description = "Order cannot be cancelled")
-//    @ApiResponse(responseCode = "404", description = "Order not found")
     public OrderResDto cancelOrder(
             @PathVariable @NotNull(message = "Order ID is required") Long orderId) {
         log.info("Received request to cancel order ID: {}", orderId);
         return orderService.cancelOrder(orderId);
+    }
+
+// ******************** REPLACE PARTIAL/ALL - ORDER ITEMS
+
+    @PostMapping("/{orderId}/replace-items")
+    @ResponseStatus(HttpStatus.OK)
+    public OrderResDto replaceOrderItems(
+            @PathVariable Long orderId,
+            @Valid @RequestBody ReplaceOrderItemsReqDto replaceDto) {
+        log.info("Received request to replace items for order ID: {}", orderId);
+
+        // Below adds new items for replacements with mapping to original item & mark original items as REPLACED
+//                return orderService.replaceOrderItems(orderId, replaceDto);
+
+        // Below adds mark existing items as REPLACED with details of replacement counts etc
+        return orderService.replaceOrderItemsOverride(orderId, replaceDto);
+    }
+
+// ********************* RETURN FULL ORDER
+
+    @PostMapping("/{orderId}/return-order")
+    public OrderResDto returnOrder(@PathVariable Long orderId) {
+        log.info("Received request to return entire order ID: {}", orderId);
+        return orderService.returnOrder(orderId);
+    }
+
+// ********************* RETURN PARTIAL ORDER ITEMS
+
+    @PostMapping("/{orderId}/return-order-items")
+    public OrderResDto returnOrderItems(@PathVariable @NotNull(message = "Order ID is missing") Long orderId,
+                                        @RequestBody ReturnOrderItemsReqDto returnOrderItemsReqDto) {
+        log.info("Received request to return items for order ID: {}", orderId);
+
+//ToDo: to implement partial return of items
+//        return orderService.returnOrderItems(orderId);
+
+        return null;
+    }
+
+// * ************************** PAYMENT ACTIONS
+
+    @PostMapping("/payment")
+    public void updatePaymentStatus(@RequestBody PaymentStatusReqDto paymentStatusReqDto) {
+        log.info("Received request to update payment status for order ID: {}", paymentStatusReqDto.getOrderId());
+        orderService.updatePaymentStatus(paymentStatusReqDto);
     }
 
     @GetMapping("/payment/{orderId}")
@@ -144,11 +176,7 @@ public class OrderController {
         return orderService.getPaymentStatus(orderId);
     }
 
-    @PostMapping("/payment")
-    public void updatePaymentStatus(@RequestBody PaymentStatusReqDto paymentStatusReqDto) {
-        log.info("Received request to update payment status for order ID: {}", paymentStatusReqDto.getOrderId());
-        orderService.updatePaymentStatus(paymentStatusReqDto);
-    }
+// * ************************** ORDER DETAILS
 
     @GetMapping("/{orderId}")
     public OrderResDto getOrderById(
@@ -199,21 +227,7 @@ public class OrderController {
         return orderService.hasUserPurchasedProducts(userId, productIds);
     }
 
-    @PostMapping("/{orderId}/replace-items")
-    @ResponseStatus(HttpStatus.OK)
-    public OrderResDto replaceOrderItems(
-            @PathVariable Long orderId,
-            @Valid @RequestBody ReplaceOrderItemsReqDto replaceDto) {
-        log.info("Received request to replace items for order ID: {}", orderId);
-//        return orderService.replaceOrderItems(orderId, replaceDto);
-        return orderService.replaceOrderItemsOverride(orderId, replaceDto);
-    }
-
-    @PostMapping("/{orderId}/return-order")
-    public OrderResDto returnOrder(@PathVariable Long orderId) {
-        log.info("Received request to return entire order ID: {}", orderId);
-        return orderService.returnOrder(orderId);
-    }
+// * ************************** REPLACEMENT DETAILS
 
     @GetMapping("/items/{itemId}/replacement-history")
     public List<OrderItem> getReplacementHistory(@PathVariable Long itemId) {
@@ -228,18 +242,13 @@ public class OrderController {
     }
 
 
+// * ************************** SHIPPING ADDRESS
+
     @GetMapping("/addr/{userId}")
     public List<AddressDto> getUserAddresses(@PathVariable Long userId) throws InvalidDetailsException {
         log.info("Fetching address for user ID: {}", userId);
-//        final Long uid;
-//        try {
-//            uid = Long.valueOf(userId);
-//        } catch (NumberFormatException ex) {
-//            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid userId: " + userId);
-//        }
         List<OrderAddress> orderAddress = orderService.getUserAddresses(userId);
         if (orderAddress == null){
-//            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No address found for user " + userId);
             return List.of();
         }
         return orderAddress.stream()
@@ -286,16 +295,6 @@ public class OrderController {
         if (addressDto.getId() != null && !addressId.equals(addressDto.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Path id and body id do not match");
         }
-
-        // Normalize country if present in payload
-//        if (StringUtils.hasText(addressDto.getCountry())) {
-//            String normalizedCountry = normalizeToIso2(addressDto.getCountry());
-//            if (normalizedCountry == null) {
-//                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-//                        "Invalid country code. Provide ISO 3166-1 alpha-2 (2 letters) or alpha-3 that can be mapped.");
-//            }
-//            addressDto.setCountry(normalizedCountry);
-//        }
 
         OrderAddress toUpdate = AddressMapper.toEntity(addressDto);
         toUpdate.setId(addressId); // ensure id is set for update

@@ -68,11 +68,9 @@ public class OrderServiceImpl implements OrderService {
     public CreateOrderResDto createOrder(CreateOrderReqDto createOrderReqDto) throws InvalidOrderDetailsException {
         log.info("Creating new order for user: {}", createOrderReqDto != null ? createOrderReqDto.getUserId() : "unknown");
         
-        // 1. Validate request
         validateCreateOrderRequest(createOrderReqDto);
         
         try {
-            // 2. Create order summary
             OrderSummary order = new OrderSummary();
             order.setOrderNumber(OrderNumberGenerator.generateOrderNumber());
             order.setUserId(createOrderReqDto.getUserId());
@@ -156,13 +154,6 @@ public class OrderServiceImpl implements OrderService {
         }
     }
     
-    private void setOrderAddresses(OrderSummary order, OrderAddress billingAddress, OrderAddress shippingAddress) {
-        // Set billing address directly from DTO
-        order.setBillingAddressId(billingAddress.getId());
-        
-        // Set shipping address - use billing address if they are the same
-        order.setShippingAddress(billingAddress.equals(shippingAddress) ? billingAddress : shippingAddress);
-    }
 
     private void setOrderAddressesFromDto(OrderSummary order, Long billingAddressId,
                                          Long shippingAddressId) {
@@ -791,6 +782,67 @@ public class OrderServiceImpl implements OrderService {
         return orderMapper.mapToOrderResponse(updatedOrder);
     }
 
+    @Transactional
+    @Override
+    public OrderResDto replaceOrderItemsWithNewOrder(Long orderId, ReplaceOrderItemsReqDto replaceDto)
+            throws InvalidOrderDetailsException {
+
+        log.info("Processing replacement for order ID: {}", orderId);
+
+        // 1. Find and validate the original order
+        OrderSummary order = orderSummaryRepository.findById(orderId)
+                .orElseThrow(() -> new InvalidOrderDetailsException("Order not found with ID: " + orderId));
+
+        if (order.getOrderStatus() != OrderStatus.DELIVERED) {
+            throw new InvalidOrderStateException("Only delivered orders can have items replaced");
+        }
+
+        // 2. Get all items for this order
+        List<OrderItem> orderItems = orderItemRepository.findByOrderSummaryId(orderId);
+        Map<Long, OrderItem> orderItemsMap = orderItems.stream()
+                .collect(Collectors.toMap(OrderItem::getId, item -> item));
+
+        // 3. Find and validate requested items to replace
+        List<Long> invalidItemIds = new ArrayList<>();
+        List<OrderItem> itemsForReplacement = new ArrayList<>();
+
+        LocalDateTime now = LocalDateTime.now();
+        for (OrderItemReqDto replacementItem : replaceDto.getOrderItemsToReplace()) {
+            OrderItem orgItem = orderItemsMap.get(replacementItem.getReplaceItemId());
+            if (orgItem != null) {
+                orgItem.setItemStatus(OrderItemStatus.REPLACED);
+                orgItem.setUpdatedAt(now);
+                orgItem.setNotes("Replaced - " + replacementItem.getReplacementReason());
+                addReplacementItem(order, itemsForReplacement, orgItem);
+            } else {
+                invalidItemIds.add(replacementItem.getReplaceItemId());
+            }
+        }
+
+        if (!invalidItemIds.isEmpty()) {
+            throw new InvalidOrderDetailsException("The following items were not found in order " + orderId + ": " + invalidItemIds);
+        }
+
+        // 4. Update order status and save
+//        order.setOrderStatus(OrderStatus.REPLACEMENT_IN_PROGRESS);
+        order.getOrderItems().addAll(itemsForReplacement);
+
+        // 5. Recalculate order totals
+        orderCalculator.calculateOrderTotals(order, order.getOrderItems());
+
+        OrderSummary updatedOrder = orderSummaryRepository.save(order);
+        orderItemRepository.saveAll(orderItems);
+        orderItemRepository.saveAll(itemsForReplacement);
+
+        // 6. Log the replacement
+        log.info("Replaced {} items in order {}. Added {} replacement items",
+                itemsForReplacement.size(), orderId, itemsForReplacement.size());
+
+        // 7. TODO: Trigger replacement workflow
+        // 8. TODO: Send notification to customer
+
+        return orderMapper.mapToOrderResponse(updatedOrder);
+    }
 
 
     @Override
@@ -835,7 +887,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         // 4. Update order status and save
-        order.setOrderStatus(OrderStatus.REPLACEMENT_IN_PROGRESS);
+//        order.setOrderStatus(OrderStatus.REPLACEMENT_IN_PROGRESS);
         order.getOrderItems().addAll(itemsForReplacement);
         
         // 5. Recalculate order totals
@@ -1256,70 +1308,6 @@ public class OrderServiceImpl implements OrderService {
         return item;
     }
 
-    public static String formatOrderDetailsForEmail(Map<String, Object> details) {
-        StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, Object> entry : details.entrySet()) {
-            String key = entry.getKey();
-            Object value = entry.getValue();
-            if (value instanceof List<?> list) {
-                sb.append(key).append(":\n");
-                for (Object item : list) {
-                    sb.append(formatOrderItemForEmail(item)).append("\n");
-                }
-            } else {
-                sb.append(key).append(": ").append(value != null ? value : "").append("\n");
-            }
-        }
-        return sb.toString();
-    }
-
-    private static Object getMapValue(Map<?,?> map, String key, Object defaultValue) {
-        if (map.containsKey(key)) {
-            Object val = map.get(key);
-            return val != null ? val : defaultValue;
-        }
-        return defaultValue;
-    }
-
-    private static String formatOrderItemForEmail(Object item) {
-        if (item instanceof OrderItem oi) {
-            return String.format("- %s (Qty: %d, Price: %s)",
-                    oi.getProductName(), oi.getQuantity(), oi.getTotalPrice());
-        } else if (item instanceof Map<?,?> map) {
-            Object name = getMapValue(map, "productName", getMapValue(map, "product_name", "Item"));
-            Object qty = getMapValue(map, "quantity", "");
-            Object price = getMapValue(map, "totalPrice", getMapValue(map, "total_price", ""));
-            return String.format("- %s (Qty: %s, Price: %s)", name, qty, price);
-        } else {
-            return "- " + item;
-        }
-    }
-
-    public static String formatOrderDetailsForEmailHtml(Map<String, Object> details) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("<table border='1' cellpadding='5' cellspacing='0' style='border-collapse:collapse;'>");
-        for (Map.Entry<String, Object> entry : details.entrySet()) {
-            String key = entry.getKey();
-            Object value = entry.getValue();
-            sb.append("<tr><td><b>").append(escapeHtml(key)).append("</b></td><td>");
-            if ("Receipt URL".equalsIgnoreCase(key) && value != null && !value.toString().isBlank()) {
-                sb.append("<a href='")
-                  .append(escapeHtml(value.toString()))
-                  .append("' target='_blank'>View Receipt</a>");
-            } else if (value instanceof List<?> list) {
-                sb.append("<table border='0' cellpadding='3' cellspacing='0'>");
-                for (Object item : list) {
-                    sb.append("<tr><td>").append(formatOrderItemForEmailHtml(item)).append("</td></tr>");
-                }
-                sb.append("</table>");
-            } else {
-                sb.append(value != null ? escapeHtml(value.toString()) : "");
-            }
-            sb.append("</td></tr>");
-        }
-        sb.append("</table>");
-        return sb.toString();
-    }
 
     private static String formatOrderItemForEmailHtml(Object item) {
         if (item instanceof OrderItem oi) {
@@ -1352,6 +1340,149 @@ public class OrderServiceImpl implements OrderService {
             return escapeHtml(String.valueOf(item));
         }
     }
+
+    public static String formatGiftOrderEmailHtml(String message, OrderSummary order, Map<String, Object> paymentDetails, Map<String, String> productDescriptions) {
+        StringBuilder sb = new StringBuilder();
+        // Message at the top, as raw HTML, larger font
+        if (message != null && !message.isBlank()) {
+            sb.append("<div style='font-size:1.6em;margin-bottom:18px;'>").append(message).append("</div>");
+        }
+        sb.append("<table border='1' cellpadding='7' cellspacing='0' style='border-collapse:collapse;font-size:1em;min-width:400px;'>");
+        // Order #
+        sb.append("<tr><td><b>Order #</b></td><td>").append(escapeHtml(order.getOrderNumber())).append("</td></tr>");
+        // Items
+        sb.append("<tr><td><b>Items</b></td><td>");
+        if (order.getOrderItems() != null && !order.getOrderItems().isEmpty()) {
+            sb.append("<table border='0' cellpadding='3' cellspacing='0'>");
+            for (OrderItem item : order.getOrderItems()) {
+                sb.append("<tr><td style='padding-bottom:8px;'>");
+                if (item.getProductImageUrl() != null && !item.getProductImageUrl().isBlank()) {
+                    sb.append("<img src='").append(escapeHtml(item.getProductImageUrl())).append("' alt='Product Image' style='max-width:100px;max-height:100px;vertical-align:middle;margin-right:8px;'>");
+                }
+                sb.append("<span style='vertical-align:middle;'>")
+                        .append(escapeHtml(item.getProductName()))
+                        .append(" (Qty: ").append(item.getQuantity())
+                        .append(", Price: ").append(item.getTotalPrice()).append(")</span>");
+                sb.append("</td></tr>");
+            }
+            sb.append("</table>");
+        } else {
+            sb.append("None");
+        }
+        sb.append("</td></tr>");
+        // Order Status
+        sb.append("<tr><td><b>Order Status</b></td><td>").append(escapeHtml(String.valueOf(order.getOrderStatus()))).append("</td></tr>");
+        // Total Amount
+        sb.append("<tr><td><b>Total Amount</b></td><td>").append(escapeHtml(String.valueOf(order.getTotalOrderAmount()))).append("</td></tr>");
+        // Receipt URL
+        if (order.getReceiptUrl() != null && !order.getReceiptUrl().isBlank()) {
+            sb.append("<tr><td><b>Receipt</b></td><td><a href='")
+                    .append(escapeHtml(order.getReceiptUrl()))
+                    .append("' target='_blank'>View Receipt</a></td></tr>");
+        }
+        // Payment details
+        if (paymentDetails != null) {
+            if (paymentDetails.get("amountPaid") != null) {
+                sb.append("<tr><td><b>Amount Paid</b></td><td>")
+                        .append(escapeHtml(String.valueOf(paymentDetails.get("amountPaid")))).append("</td></tr>");
+            }
+            if (paymentDetails.get("paymentId") != null) {
+                sb.append("<tr><td><b>Payment Reference Id</b></td><td>")
+                        .append(escapeHtml(String.valueOf(paymentDetails.get("paymentId")))).append("</td></tr>");
+            }
+        }
+        sb.append("</table>");
+        // Product Descriptions Section
+        if (order.getOrderItems() != null && !order.getOrderItems().isEmpty()) {
+            sb.append("<div style='margin-top:24px;'><b>Product Specifications:</b></div>");
+            for (OrderItem item : order.getOrderItems()) {
+                String desc = (productDescriptions != null) ? productDescriptions.getOrDefault(item.getProductId(), "No description available.") : "No description available.";
+                sb.append("<div style='margin-top:10px;'><span style='font-weight:bold;'>")
+                        .append(escapeHtml(item.getProductName())).append(":</span><br>")
+                        .append("<div style='margin-left:18px;font-size:1em;color:#333;'>")
+                        .append(escapeHtml(desc).replace("\n", "<br>"))
+                        .append("</div></div>");
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String formatOrderItemForEmail(Object item) {
+        if (item instanceof OrderItem oi) {
+            return String.format("- %s (Qty: %d, Price: %s)",
+                    oi.getProductName(), oi.getQuantity(), oi.getTotalPrice());
+        } else if (item instanceof Map<?,?> map) {
+            Object name = getMapValue(map, "productName", getMapValue(map, "product_name", "Item"));
+            Object qty = getMapValue(map, "quantity", "");
+            Object price = getMapValue(map, "totalPrice", getMapValue(map, "total_price", ""));
+            return String.format("- %s (Qty: %s, Price: %s)", name, qty, price);
+        } else {
+            return "- " + item;
+        }
+    }
+
+    private static Object getMapValue(Map<?,?> map, String key, Object defaultValue) {
+        if (map.containsKey(key)) {
+            Object val = map.get(key);
+            return val != null ? val : defaultValue;
+        }
+        return defaultValue;
+    }
+
+    //    Simple HTML escape for text
+    private static String escapeHtml(Object text) {
+        if (text == null) return "";
+        return String.valueOf(text)
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
+    public static String formatOrderDetailsForEmail(Map<String, Object> details) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Object> entry : details.entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            if (value instanceof List<?> list) {
+                sb.append(key).append(":\n");
+                for (Object item : list) {
+                    sb.append(formatOrderItemForEmail(item)).append("\n");
+                }
+            } else {
+                sb.append(key).append(": ").append(value != null ? value : "").append("\n");
+            }
+        }
+        return sb.toString();
+    }
+
+    public static String formatOrderDetailsForEmailHtml(Map<String, Object> details) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("<table border='1' cellpadding='5' cellspacing='0' style='border-collapse:collapse;'>");
+        for (Map.Entry<String, Object> entry : details.entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            sb.append("<tr><td><b>").append(escapeHtml(key)).append("</b></td><td>");
+            if ("Receipt URL".equalsIgnoreCase(key) && value != null && !value.toString().isBlank()) {
+                sb.append("<a href='")
+                  .append(escapeHtml(value.toString()))
+                  .append("' target='_blank'>View Receipt</a>");
+            } else if (value instanceof List<?> list) {
+                sb.append("<table border='0' cellpadding='3' cellspacing='0'>");
+                for (Object item : list) {
+                    sb.append("<tr><td>").append(formatOrderItemForEmailHtml(item)).append("</td></tr>");
+                }
+                sb.append("</table>");
+            } else {
+                sb.append(value != null ? escapeHtml(value.toString()) : "");
+            }
+            sb.append("</td></tr>");
+        }
+        sb.append("</table>");
+        return sb.toString();
+    }
+
 
     public static String formatOrderSummaryForEmail(OrderSummary order) {
         StringBuilder sb = new StringBuilder();
@@ -1411,80 +1542,13 @@ public class OrderServiceImpl implements OrderService {
         return sb.toString();
     }
 
-    public static String formatGiftOrderEmailHtml(String message, OrderSummary order, Map<String, Object> paymentDetails, Map<String, String> productDescriptions) {
-        StringBuilder sb = new StringBuilder();
-        // Message at the top, as raw HTML, larger font
-        if (message != null && !message.isBlank()) {
-            sb.append("<div style='font-size:1.6em;margin-bottom:18px;'>").append(message).append("</div>");
-        }
-        sb.append("<table border='1' cellpadding='7' cellspacing='0' style='border-collapse:collapse;font-size:1em;min-width:400px;'>");
-        // Order #
-        sb.append("<tr><td><b>Order #</b></td><td>").append(escapeHtml(order.getOrderNumber())).append("</td></tr>");
-        // Items
-        sb.append("<tr><td><b>Items</b></td><td>");
-        if (order.getOrderItems() != null && !order.getOrderItems().isEmpty()) {
-            sb.append("<table border='0' cellpadding='3' cellspacing='0'>");
-            for (OrderItem item : order.getOrderItems()) {
-                sb.append("<tr><td style='padding-bottom:8px;'>");
-                if (item.getProductImageUrl() != null && !item.getProductImageUrl().isBlank()) {
-                    sb.append("<img src='").append(escapeHtml(item.getProductImageUrl())).append("' alt='Product Image' style='max-width:100px;max-height:100px;vertical-align:middle;margin-right:8px;'>");
-                }
-                sb.append("<span style='vertical-align:middle;'>")
-                  .append(escapeHtml(item.getProductName()))
-                  .append(" (Qty: ").append(item.getQuantity())
-                  .append(", Price: ").append(item.getTotalPrice()).append(")</span>");
-                sb.append("</td></tr>");
-            }
-            sb.append("</table>");
-        } else {
-            sb.append("None");
-        }
-        sb.append("</td></tr>");
-        // Order Status
-        sb.append("<tr><td><b>Order Status</b></td><td>").append(escapeHtml(String.valueOf(order.getOrderStatus()))).append("</td></tr>");
-        // Total Amount
-        sb.append("<tr><td><b>Total Amount</b></td><td>").append(escapeHtml(String.valueOf(order.getTotalOrderAmount()))).append("</td></tr>");
-        // Receipt URL
-        if (order.getReceiptUrl() != null && !order.getReceiptUrl().isBlank()) {
-            sb.append("<tr><td><b>Receipt</b></td><td><a href='")
-              .append(escapeHtml(order.getReceiptUrl()))
-              .append("' target='_blank'>View Receipt</a></td></tr>");
-        }
-        // Payment details
-        if (paymentDetails != null) {
-            if (paymentDetails.get("amountPaid") != null) {
-                sb.append("<tr><td><b>Amount Paid</b></td><td>")
-                  .append(escapeHtml(String.valueOf(paymentDetails.get("amountPaid")))).append("</td></tr>");
-            }
-            if (paymentDetails.get("paymentId") != null) {
-                sb.append("<tr><td><b>Payment Reference Id</b></td><td>")
-                  .append(escapeHtml(String.valueOf(paymentDetails.get("paymentId")))).append("</td></tr>");
-            }
-        }
-        sb.append("</table>");
-        // Product Descriptions Section
-        if (order.getOrderItems() != null && !order.getOrderItems().isEmpty()) {
-            sb.append("<div style='margin-top:24px;'><b>Product Specifications:</b></div>");
-            for (OrderItem item : order.getOrderItems()) {
-                String desc = (productDescriptions != null) ? productDescriptions.getOrDefault(item.getProductId(), "No description available.") : "No description available.";
-                sb.append("<div style='margin-top:10px;'><span style='font-weight:bold;'>")
-                  .append(escapeHtml(item.getProductName())).append(":</span><br>")
-                  .append("<div style='margin-left:18px;font-size:1em;color:#333;'>")
-                  .append(escapeHtml(desc).replace("\n", "<br>"))
-                  .append("</div></div>");
-            }
-        }
-        return sb.toString();
+
+    private void setOrderAddresses(OrderSummary order, OrderAddress billingAddress, OrderAddress shippingAddress) {
+        // Set billing address directly from DTO
+        order.setBillingAddressId(billingAddress.getId());
+
+        // Set shipping address - use billing address if they are the same
+        order.setShippingAddress(billingAddress.equals(shippingAddress) ? billingAddress : shippingAddress);
     }
 
-//    Simple HTML escape for text
-    private static String escapeHtml(Object text) {
-        if (text == null) return "";
-        return String.valueOf(text)
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
 }

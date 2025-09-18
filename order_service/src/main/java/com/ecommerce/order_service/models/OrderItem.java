@@ -100,11 +100,6 @@ public class OrderItem extends BaseModel {
     private String notes;
 
 
-
-
-
-
-
     public BigDecimal calculateTotalPrice() {
         if (unitPrice == null || quantity == null) {
             throw new IllegalStateException("Unit price and quantity must be set");

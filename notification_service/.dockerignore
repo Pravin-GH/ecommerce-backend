@@ -1,0 +1,51 @@
+# Ignore Maven/Gradle build output
+/target/
+/build/
+
+# Ignore IDE files
+/.idea/
+*.iml
+*.ipr
+*.iws
+
+# Ignore OS files
+.DS_Store
+Thumbs.db
+
+# Ignore Git files
+.git
+.gitignore
+
+# Ignore logs
+*.log
+
+# Ignore node modules (if any frontend code)
+node_modules/
+
+# Ignore test output
+/test-classes/
+
+# Ignore environment files
+.env
+.env.*
+
+# Ignore Docker files you don't want in the image
+Dockerfile*
+.dockerignore
+
+# Ignore other config or secrets
+*.pem
+*.key
+*.crt
+*.jks
+*.p12
+*.db
+*.sqlite
+
+# Ignore documentation
+*.md
+*.docx
+*.pdf
+
+# Add more as needed for your project structure
+
