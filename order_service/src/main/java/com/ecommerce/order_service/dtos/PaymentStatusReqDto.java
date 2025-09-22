@@ -7,6 +7,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Setter
 @Getter
@@ -24,4 +25,5 @@ public class PaymentStatusReqDto {
     private BigDecimal totalRefundedAmount; // cumulative refunds if any
     private String receiptUrl;              // receipt link
     private LocalDateTime paymentStatusUpdatedAt; // optional timestamp
+    private List<RefundDetailsDto> refunds; // List of all individual refunds (optional, for new flows)
 }

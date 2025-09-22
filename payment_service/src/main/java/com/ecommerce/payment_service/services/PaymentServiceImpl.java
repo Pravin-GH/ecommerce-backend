@@ -1,6 +1,7 @@
 package com.ecommerce.payment_service.services;
 
 import com.ecommerce.payment_service.dtos.*;
+import com.ecommerce.payment_service.models.RefundDetails;
 import com.ecommerce.payment_service.payment_gateway.PaymentGateway;
 import com.ecommerce.payment_service.repositories.PaymentDetailsRepository;
 import com.ecommerce.payment_service.models.PaymentDetails;
@@ -20,7 +21,9 @@ import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -103,6 +106,8 @@ public class PaymentServiceImpl implements PaymentService {
             case "payment_intent.succeeded" -> handlePaymentIntentUpdate((PaymentIntent) obj, PaymentStatus.CAPTURED, event.getId());
             case "payment_intent.payment_failed" -> handlePaymentIntentUpdate((PaymentIntent) obj, PaymentStatus.FAILED, event.getId());
             case "charge.succeeded" -> handleChargeSucceeded((Charge) obj, event.getId());
+            case "refund.created" -> handleRefundCreated((com.stripe.model.Refund) obj, event.getId());
+            case "charge.refunded" -> handleChargeRefunded((com.stripe.model.Charge) obj, event.getId());
             default -> log.debug("Unhandled Stripe event type: {}", type);
         }
     }
@@ -369,6 +374,69 @@ public class PaymentServiceImpl implements PaymentService {
         }
     }
 
+    // --- Add refund event handlers ---
+    @Autowired
+    private com.ecommerce.payment_service.repositories.RefundDetailsRepository refundDetailsRepository;
+
+    private void handleRefundCreated(com.stripe.model.Refund refund, String eventId) {
+        try {
+            String paymentIntentId = refund.getPaymentIntent();
+            String chargeId = refund.getCharge();
+            String refundId = refund.getId();
+            java.math.BigDecimal refundAmount = java.math.BigDecimal.valueOf(refund.getAmount() / 100.0d);
+            String currency = refund.getCurrency();
+            String reason = refund.getReason();
+            LocalDateTime refundDate = LocalDateTime.ofInstant(refund.getCreated() != null ? java.time.Instant.ofEpochSecond(refund.getCreated()) : java.time.Instant.now(), java.time.ZoneId.systemDefault());
+
+            Optional<PaymentDetails> paymentOpt = paymentDetailsRepository.findByTransactionId(paymentIntentId);
+            if (paymentOpt.isEmpty() && chargeId != null) {
+                paymentOpt = paymentDetailsRepository.findByChargeId(chargeId);
+            }
+            if (paymentOpt.isEmpty()) {
+                log.warn("No PaymentDetails found for refund event: {}", refundId);
+                return;
+            }
+            PaymentDetails payment = paymentOpt.get();
+
+            // Prevent duplicate refund records
+            if (refundDetailsRepository.findByRefundTransactionId(refundId) != null) {
+                log.info("Refund {} already recorded.", refundId);
+                return;
+            }
+
+            RefundDetails refundDetails = new RefundDetails();
+            refundDetails.setPaymentDetails(payment);
+            refundDetails.setRefundTransactionId(refundId);
+            refundDetails.setRefundAmount(refundAmount);
+            refundDetails.setRefundDate(refundDate);
+            refundDetails.setRefundCurrency(currency);
+            refundDetails.setRefundReason(reason);
+            refundDetailsRepository.save(refundDetails);
+
+            // Update total refunded amount in PaymentDetails
+            java.math.BigDecimal totalRefunded = payment.getRefunds().stream()
+                .map(com.ecommerce.payment_service.models.RefundDetails::getRefundAmount)
+                .filter(java.util.Objects::nonNull)
+                .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+            payment.setRefundAmount(totalRefunded);
+            payment.setRefundDate(refundDate);
+            payment.setRefundTransactionId(refundId);
+            payment.setRefundCurrency(currency);
+            payment.setUpdatedAt(LocalDateTime.now());
+            paymentDetailsRepository.save(payment);
+            log.info("Recorded refund {} for payment {} (total refunded: {})", refundId, payment.getTransactionId(), totalRefunded);
+            // Notify order service of the refund event
+            pushToOrderService(payment);
+        } catch (Exception e) {
+            log.error("Failed to handle refund.created: {}", e.getMessage(), e);
+        }
+    }
+
+    private void handleChargeRefunded(com.stripe.model.Charge charge, String eventId) {
+        // Optionally, update payment status or log the event
+        log.info("Charge {} was refunded (event: {})", charge.getId(), eventId);
+    }
+
     private void pushToOrderService(PaymentDetails details) {
         try {
             if (details == null || details.getOrderId() == null) return;
@@ -384,12 +452,27 @@ public class PaymentServiceImpl implements PaymentService {
             body.put("paymentStatusUpdatedAt", LocalDateTime.now());
             body.put("totalRefundedAmount", details.getRefundAmount());
 
+            // Add all individual refunds as a list
+            List<Map<String, Object>> refundList = new ArrayList<>();
+            if (details.getRefunds() != null) {
+                for (com.ecommerce.payment_service.models.RefundDetails refund : details.getRefunds()) {
+                    Map<String, Object> refundMap = new HashMap<>();
+                    refundMap.put("refundTransactionId", refund.getRefundTransactionId());
+                    refundMap.put("refundAmount", refund.getRefundAmount());
+                    refundMap.put("refundDate", refund.getRefundDate());
+                    refundMap.put("refundCurrency", refund.getRefundCurrency());
+                    refundMap.put("refundReason", refund.getRefundReason());
+                    refundList.add(refundMap);
+                }
+            }
+            body.put("refunds", refundList);
+
             String base = (orderServiceUrlProp != null && !orderServiceUrlProp.isBlank()) ? orderServiceUrlProp : PaymentConfig.ORDER_SERVICE_URL;
             String url = base.endsWith("/payment") ? base : (base.endsWith("/") ? base + "payment" : base + "/payment");
             restTemplate.postForLocation(url, body);
-            log.info("Pushed payment status to order-service {} for order {}", url, details.getOrderId());
+            log.info("Pushed payment status to order-service {} for order {} ({} refunds)", url, details.getOrderId(), refundList.size());
         } catch (Exception ex) {
-            log.error("Failed to push payment status to order-service for order {}: {}", details.getOrderId(), ex.getMessage());
+            log.error("Failed to push payment status to order-service for order {}: {}", details != null ? details.getOrderId() : null, ex.getMessage());
         }
     }
 }

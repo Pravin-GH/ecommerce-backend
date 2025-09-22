@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Objects;
 
 @Getter
@@ -92,6 +93,14 @@ public class OrderItem extends BaseModel {
 
 @Column(length = 500)
     private String cancellationReason;
+
+@Column
+    private Long refundId;
+
+@Column
+    private Long refundTransactionId;
+@Column
+    private LocalDateTime refundDate;
 
 @DecimalMin("0.00") @Column(precision = 12, scale = 2)
     private BigDecimal refundAmount = BigDecimal.ZERO;

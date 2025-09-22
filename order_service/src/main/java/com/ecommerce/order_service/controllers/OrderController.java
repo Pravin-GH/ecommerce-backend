@@ -125,13 +125,21 @@ public class OrderController {
         return orderService.cancelOrder(orderId);
     }
 
+    @PostMapping("/items/{orderId}")
+    public OrderResDto cancelOrderItems(@PathVariable @NotNull(message = "Order ID is required") Long orderId,
+                                        @RequestBody OrderItemsCancelReqDto cancelReqDto) {
+        log.info("Received request to cancel order ID: {} Items = {}", orderId,
+                (long) cancelReqDto.getOrderItemsToCancel().size());
+        return orderService.cancelOrderItems(orderId, cancelReqDto);
+    }
+
 // ******************** REPLACE PARTIAL/ALL - ORDER ITEMS
 
     @PostMapping("/{orderId}/replace-items")
     @ResponseStatus(HttpStatus.OK)
     public OrderResDto replaceOrderItems(
             @PathVariable Long orderId,
-            @Valid @RequestBody ReplaceOrderItemsReqDto replaceDto) {
+            @Valid @RequestBody OrderItemsReplaceReqDto replaceDto) {
         log.info("Received request to replace items for order ID: {}", orderId);
 
         // Below adds new items for replacements with mapping to original item & mark original items as REPLACED
@@ -151,15 +159,12 @@ public class OrderController {
 
 // ********************* RETURN PARTIAL ORDER ITEMS
 
-    @PostMapping("/{orderId}/return-order-items")
+    @PostMapping("/return-order-items/{orderId}")
     public OrderResDto returnOrderItems(@PathVariable @NotNull(message = "Order ID is missing") Long orderId,
-                                        @RequestBody ReturnOrderItemsReqDto returnOrderItemsReqDto) {
+                                        @RequestBody OrderItemsReturnReqDto returnOrderItemsReqDto) {
         log.info("Received request to return items for order ID: {}", orderId);
 
-//ToDo: to implement partial return of items
-//        return orderService.returnOrderItems(orderId);
-
-        return null;
+        return orderService.returnOrderItems(orderId, returnOrderItemsReqDto);
     }
 
 // * ************************** PAYMENT ACTIONS
@@ -301,5 +306,11 @@ public class OrderController {
 
         OrderAddress updated = orderService.updateDeliveryAddress(addressId, toUpdate);
         return AddressMapper.toDto(updated);
+    }
+
+    @GetMapping("/order-statuses")
+    public VisibleStatusesResponse getVisibleStatuses(@RequestParam String role) {
+        Map<String, Set<String>> statusTransitions = orderService.getStatusTransitionsForRole(role);
+        return new VisibleStatusesResponse(statusTransitions);
     }
 }

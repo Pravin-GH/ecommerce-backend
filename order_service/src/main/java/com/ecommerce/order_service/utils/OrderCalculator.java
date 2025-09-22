@@ -21,7 +21,8 @@ public class OrderCalculator {
     /**
      * Calculate total for a single order item
      */
-    public BigDecimal calculateItemTotal(BigDecimal unitPrice, int quantity, BigDecimal discount, BigDecimal tax) {
+    public static BigDecimal calculateItemTotal(BigDecimal unitPrice, int quantity, BigDecimal discount,
+                                               BigDecimal tax) {
         BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
         return subtotal.subtract(discount).add(tax);
     }

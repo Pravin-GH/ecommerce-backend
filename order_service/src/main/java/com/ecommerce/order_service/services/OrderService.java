@@ -14,12 +14,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public interface OrderService {
     CreateOrderResDto createOrder(CreateOrderReqDto createOrderReqDto) throws InvalidOrderDetailsException;
     OrderResDto getOrderById(Long orderId) throws InvalidOrderDetailsException;
     OrderResDto updateOrderStatus(Long orderId, OrderStatus status) throws InvalidOrderDetailsException;
+
+    @Transactional
+    OrderResDto returnOrderItems(Long orderId, OrderItemsReturnReqDto returnItemsReqDto) throws InvalidOrderDetailsException;
+
     OrderResDto cancelOrder(Long orderId) throws InvalidOrderDetailsException;
     OrderResDto processPayment(Long orderId) throws InvalidOrderDetailsException;
     OrderResDto shipOrder(Long orderId, ShippingDetailsDto shippingDetails) throws InvalidOrderDetailsException;
@@ -27,14 +32,14 @@ public interface OrderService {
     OrderResDto returnOrder(Long orderId) throws InvalidOrderDetailsException;
 
     @Transactional
-    OrderResDto replaceOrderItemsOverride(Long orderId, ReplaceOrderItemsReqDto replaceDto)
+    OrderResDto replaceOrderItemsOverride(Long orderId, OrderItemsReplaceReqDto replaceDto)
             throws InvalidOrderDetailsException;
 
     @Transactional
-    OrderResDto replaceOrderItemsWithNewOrder(Long orderId, ReplaceOrderItemsReqDto replaceDto)
+    OrderResDto replaceOrderItemsWithNewOrder(Long orderId, OrderItemsReplaceReqDto replaceDto)
             throws InvalidOrderDetailsException;
 
-    OrderResDto replaceOrderItems(Long orderId, ReplaceOrderItemsReqDto replaceDto) throws InvalidOrderDetailsException;
+    OrderResDto replaceOrderItems(Long orderId, OrderItemsReplaceReqDto replaceDto) throws InvalidOrderDetailsException;
     OrderResDto replaceOrder(Long orderId, CreateOrderReqDto replacementOrderDto) throws InvalidOrderDetailsException;
     List<OrderItem> getReplacementHistory(Long itemId);
     List<OrderItem> getOrderReplacements(Long orderId);
@@ -51,6 +56,8 @@ public interface OrderService {
 
     PaymentStatusResDto getPaymentStatus(Long orderId) throws InvalidOrderDetailsException;
 
+    OrderResDto cancelOrderItems(Long orderId, OrderItemsCancelReqDto cancelOrderItemsReqDto) throws InvalidOrderDetailsException;
+
     void updatePaymentStatus(PaymentStatusReqDto paymentStatusReqDto) throws InvalidOrderDetailsException;
 
     OrderAddress createDeliveryAddress(OrderAddress address) throws InvalidDetailsException;
@@ -59,4 +66,6 @@ public interface OrderService {
     OrderAddress getLatestAddressByUserId(Long userId) throws InvalidDetailsException;
     List<OrderAddress> getUserAddresses(Long userId) throws InvalidDetailsException;
 
+    Set<String> getVisibleStatusesForRole(String role);
+    Map<String, Set<String>> getStatusTransitionsForRole(String role);
 }

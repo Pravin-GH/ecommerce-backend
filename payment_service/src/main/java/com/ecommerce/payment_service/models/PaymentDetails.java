@@ -90,9 +90,12 @@ public class PaymentDetails {
     private String netCurrency;
 
     // Refund details
+    @OneToMany(mappedBy = "paymentDetails", cascade = CascadeType.ALL, orphanRemoval = true)
+    private java.util.List<RefundDetails> refunds = new java.util.ArrayList<>();
+
     @Column
     private LocalDateTime refundDate;
-    @Column(unique = true)
+    @Column
     private String refundTransactionId; // re_...
     @Column(precision = 12, scale = 2)
     private BigDecimal refundAmount;

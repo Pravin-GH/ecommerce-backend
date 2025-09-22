@@ -11,4 +11,5 @@ public interface PaymentDetailsRepository extends JpaRepository<PaymentDetails, 
     Optional<PaymentDetails> findByPaymentId(Long paymentId);
     Optional<PaymentDetails> findByOrderId(Long orderId);
     Optional<PaymentDetails> findByTransactionId(String transactionId);
+    Optional<PaymentDetails> findByChargeId(String chargeId);
 }
