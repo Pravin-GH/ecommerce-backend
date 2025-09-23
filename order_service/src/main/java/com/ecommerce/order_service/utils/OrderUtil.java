@@ -81,7 +81,7 @@ public class OrderUtil {
                 itemDto.getDiscount(),
                 itemDto.getTax()
         ));
-        item.setItemStatus(OrderItemStatus.ORDERED);
+        item.setItemStatus(OrderItemStatus.PLACED);
 
         // Add the item to the order's items list to maintain the bidirectional relationship
         if (order.getOrderItems() == null) {

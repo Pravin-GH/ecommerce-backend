@@ -26,30 +26,18 @@ public enum OrderStatus {
 
     REFUNDED;
 
-    /**
-     * User roles for status visibility.
-     */
     public enum UserRole {
         WAREHOUSE, DELIVERY_PARTNER
     }
 
-    /**
-     * Statuses visible to Warehouse users.
-     */
     public static final Set<OrderStatus> WAREHOUSE_STATUSES = EnumSet.of(
             PROCESSING, ON_HOLD, READY_FOR_PICKUP, DELIVERY_RETURN_RECEIVED, DELIVERY_FAILED
     );
 
-    /**
-     * Statuses visible to Delivery Partner/Channel users.
-     */
     public static final Set<OrderStatus> DELIVERY_PARTNER_STATUSES = EnumSet.of(
             PICKED_UP, SHIPPED, ARRIVED_AT_DESTINATION, OUT_FOR_DELIVERY, DELIVERY_REATTEMPT, DELIVERY_RETURNED
     );
 
-    /**
-     * Get visible statuses for a given user role.
-     */
     public static Set<OrderStatus> getVisibleStatusesForRole(UserRole role) {
         return switch (role) {
             case WAREHOUSE -> WAREHOUSE_STATUSES;
@@ -57,10 +45,6 @@ public enum OrderStatus {
         };
     }
 
-    /**
-     * Returns the set of next valid statuses for this status and the given user role.
-     * Only includes statuses that are both valid transitions and visible to the role.
-     */
     public Set<OrderStatus> getNextValidStatusesForRole(UserRole role) {
         Set<OrderStatus> visible = getVisibleStatusesForRole(role);
         Set<OrderStatus> result = EnumSet.noneOf(OrderStatus.class);

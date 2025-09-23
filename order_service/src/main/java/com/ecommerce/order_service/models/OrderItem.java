@@ -67,7 +67,7 @@ public class OrderItem extends BaseModel {
     private Integer returnWindowDays = 14;
 
 @Enumerated(EnumType.STRING) @Column(length = 20)
-    private OrderItemStatus itemStatus = OrderItemStatus.ORDERED;
+    private OrderItemStatus itemStatus = OrderItemStatus.PLACED;
 
 // ******* Replacement Details
 

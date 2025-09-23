@@ -4,26 +4,40 @@ import lombok.Getter;
 
 @Getter
 public enum OrderItemStatus {
-    ORDERED, //yet to be processed
+    ORDERED,
+    PLACED, //yet to be processed
+    CONFIRMED, //confirmed by the system
     PROCESSING, //prepared for shipment
+    ON_HOLD,
+    READY_FOR_PICKUP,
+    PICKED_UP,
     SHIPPED,
+    ARRIVED_AT_DESTINATION,
     OUT_FOR_DELIVERY,
     DELIVERED,
-    RETURN_REQUESTED,
+    DELIVERY_REATTEMPT,
+    DELIVERY_RETURNED,
+    DELIVERY_RETURN_RECEIVED,
+    DELIVERY_FAILED,
+    REPLACED,
     RETURNED,
+    CANCELLED, //cancelled by the customer or system
+    REFUNDED,
     REPLACEMENT_IN_PROGRESS,
     REPLACEMENT_DELIVERED,
-    REPLACED,
-    REFUNDED,
-    CANCELLED,
     BACKORDER, //not available, but on backorder list to be processed
-    OUT_OF_STOCK, ON_HOLD;
+    OUT_OF_STOCK;
 
     public boolean isTerminal() {
+/*
         return this == DELIVERED ||
                this == RETURNED ||
                this == REFUNDED || 
                this == CANCELLED;
+*/
+        return  this == RETURNED ||
+                this == REFUNDED ||
+                this == CANCELLED;
     }
 
     public boolean isModifiable() {
