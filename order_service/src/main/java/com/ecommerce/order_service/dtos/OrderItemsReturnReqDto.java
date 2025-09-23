@@ -12,7 +12,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ReturnOrderItemsReqDto {
+public class OrderItemsReturnReqDto {
     @NotEmpty(message = "At least one item ID to replace is required")
     private List<OrderItemReqDto> orderItemsToReturn;
 

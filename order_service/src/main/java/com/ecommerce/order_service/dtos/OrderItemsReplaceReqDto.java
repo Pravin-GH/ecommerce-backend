@@ -1,6 +1,5 @@
 package com.ecommerce.order_service.dtos;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -13,7 +12,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ReplaceOrderItemsReqDto {
+public class OrderItemsReplaceReqDto {
     @NotEmpty(message = "At least one item ID to replace is required")
     private List<OrderItemReqDto> orderItemsToReplace;
 
