@@ -8,6 +8,7 @@ import com.ecommerce.order_service.models.OrderAddress;
 import com.ecommerce.order_service.models.OrderItem;
 import com.ecommerce.order_service.models.OrderStatus;
 import com.ecommerce.order_service.services.OrderService;
+import com.ecommerce.order_service.utils.OrderStatusForTest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -115,6 +116,15 @@ public class OrderController {
         log.info("Received request to update order ID: {} status to: {}", orderId, status);
         return orderService.updateOrderStatus(orderId, status);
     }
+
+    @PatchMapping("/for-test/{orderId}")
+    public boolean updateOrderStatusDeliveredForTest(
+            @PathVariable @NotNull(message = "Order ID is required") Long orderId,
+            @RequestParam @NotNull(message = "Status is required") OrderStatus status) {
+        log.info("Received request to update order ID: {} status to: {}", orderId, status);
+        return new OrderStatusForTest(orderService).updateOrderStatusDeliveredForTest(orderId, status);
+    }
+
 
 // ************************** CANCEL ORDER
 

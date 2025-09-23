@@ -285,33 +285,56 @@ public class OrderServiceImpl implements OrderService {
         OrderStatus previousStatus = order.getOrderStatus();
         order.setOrderStatus(newStatus);
         order.setUpdatedAt(LocalDateTime.now());
-        updateOrderItemsStatus(orderId, newStatus);
+        List<OrderItem> updatedItem = updateOrderItemsStatus(orderId, newStatus);
         OrderSummary updatedOrder = orderSummaryRepository.save(order);
 
         log.info("Updated order ID: {} status from {} to {}",
                 orderId, previousStatus, newStatus);
 
+        if(newStatus == OrderStatus.DELIVERED || newStatus == OrderStatus.SHIPPED || newStatus == OrderStatus.OUT_FOR_DELIVERY)
+        {
+//Send notification to customer
+            OrderEvent event = new OrderEvent();
+            event.setEventType(OrderEventType.valueOf("ORDER_" +newStatus.toString()));
+            event.setOrderId(updatedOrder.getId() != null ? updatedOrder.getId().toString() : null);
+            event.setUserId(updatedOrder.getUserId());
+            Map<String, Object> orderDetails = new HashMap<>();
+            orderDetails.put("orderNumber", updatedOrder.getOrderNumber());
+            event.setOrderDetails(orderDetails);
+            Map<String, Object> refundDetails = new HashMap<>();
+            String emailBodyHtml = OrderUtil.sendOrderStatusEmail(updatedOrder, updatedItem, newStatus.toString(),
+                    refundDetails, updatedOrder.getEmail());
+            event.setToEmail(order.getEmail());
+            event.setSubject("Order # " + updatedOrder.getOrderNumber() + " Status: " + newStatus.toString());
+            event.setBody(emailBodyHtml);
+            eventPublisher.publishOrderEvent(event);
+            }
         return orderMapper.mapToOrderResponse(updatedOrder);
     }
 
-    private void updateOrderItemsStatus(Long orderId, OrderStatus newStatus) throws InvalidOrderDetailsException {
+    private List<OrderItem> updateOrderItemsStatus(Long orderId, OrderStatus newStatus) throws InvalidOrderDetailsException {
         List<OrderItem> items = orderItemRepository.findByOrderSummaryId(orderId);
         if (items == null || items.isEmpty()) {
             log.warn("No order items found for order ID: {}", orderId);
-            return;
+            return List.of();
         }
 
         OrderItemStatus itemStatus = OrderUtil.mapToItemStatus(newStatus);
         if (itemStatus == null) {
-            return;
+            return List.of();
         }
 
+
+
         items.forEach(item -> {
-            item.setItemStatus(itemStatus);
-            item.setUpdatedAt(LocalDateTime.now());
+            if(!item.getItemStatus().isTerminal()) {
+                item.setItemStatus(itemStatus);
+                item.setUpdatedAt(LocalDateTime.now());
+            }
         });
 
-        orderItemRepository.saveAll(items);
+        List<OrderItem> updatedItems = orderItemRepository.saveAll(items);
+        return updatedItems;
     }
 
     @Override
@@ -355,7 +378,7 @@ public class OrderServiceImpl implements OrderService {
                     item.setProductSku(itemDto.getSku());
                     item.setQuantity(itemDto.getQuantity());
                     item.setUnitPrice(itemDto.getUnitPrice());
-                    item.setItemStatus(OrderItemStatus.ORDERED);
+                    item.setItemStatus(OrderItemStatus.PLACED);
                     item.setOrderSummary(replacementOrder);
                     return item;
                 })
@@ -414,12 +437,11 @@ public class OrderServiceImpl implements OrderService {
         LocalDateTime now = LocalDateTime.now();
         for (OrderItemReqDto replacementItem : replaceDto.getOrderItemsToReplace()) {
             OrderItem orgItem = orderItemsMap.get(replacementItem.getReplaceItemId());
-            if (orgItem != null) {
+            if (orgItem != null && !orgItem.getItemStatus().isTerminal()) {
                 orgItem.setItemStatus(OrderItemStatus.REPLACED);
                 orgItem.setUpdatedAt(now);
                 orgItem.setNotes("Replaced - " + replacementItem.getReplacementReason());
                 orgItem.setReplacement(true);
-                orgItem.setItemStatus(OrderItemStatus.REPLACEMENT_IN_PROGRESS);
                 orgItem.setOrderSummary(order);
                 orgItem.setReplacedItemId(orgItem.getId());
                 orgItem.setReplacementSequence(orgItem.getReplacementSequence() + 1);
@@ -430,7 +452,7 @@ public class OrderServiceImpl implements OrderService {
                         orgItem.getId(),
                         orgItem.getReplacementReason()));
 //                addReplacementItem(order, itemsForReplacement, orgItem);
-            } else {
+            } else if(orgItem == null){
                 invalidItemIds.add(replacementItem.getReplaceItemId());
             }
         }
@@ -446,7 +468,23 @@ public class OrderServiceImpl implements OrderService {
                 orderItems.size(), orderId, replaceDto.getOrderItemsToReplace().size());
 
         // Send replacement email (no refund details)
-        OrderUtil.sendOrderStatusEmail(updatedOrder, orderItems, "REPLACED", null, updatedOrder.getEmail());
+//Send notification to customer
+        OrderEvent event = new OrderEvent();
+        event.setEventType(OrderEventType.ORDER_ITEM_REPLACED);
+        event.setOrderId(updatedOrder.getId() != null ? updatedOrder.getId().toString() : null);
+        event.setUserId(updatedOrder.getUserId());
+        Map<String, Object> orderDetails = new HashMap<>();
+        orderDetails.put("orderNumber", updatedOrder.getOrderNumber());
+        event.setOrderDetails(orderDetails);
+        Map<String, Object> refundDetails = new HashMap<>();
+        String emailBodyHtml = OrderUtil.sendOrderStatusEmail(updatedOrder, orderItems, "REPLACED", refundDetails,
+                updatedOrder.getEmail());
+        event.setToEmail(order.getEmail());
+        event.setSubject("Order # " + updatedOrder.getOrderNumber() + ": Replacement Details");
+        event.setBody(emailBodyHtml);
+        eventPublisher.publishOrderEvent(event);
+
+//        OrderUtil.sendOrderStatusEmail(updatedOrder, orderItems, "REPLACED", null, updatedOrder.getEmail());
 
         return orderMapper.mapToOrderResponse(updatedOrder);
     }
@@ -541,7 +579,7 @@ public class OrderServiceImpl implements OrderService {
         LocalDateTime now = LocalDateTime.now();
         for (OrderItemReqDto replacementItem : replaceDto.getOrderItemsToReplace()) {
             OrderItem orgItem = orderItemsMap.get(replacementItem.getReplaceItemId());
-            if (orgItem != null) {
+            if (orgItem != null && !orgItem.getItemStatus().isTerminal()) {
                 orgItem.setItemStatus(OrderItemStatus.REPLACED);
                 orgItem.setUpdatedAt(now);
                 orgItem.setNotes("Replaced - " + replacementItem.getReplacementReason());
@@ -559,19 +597,32 @@ public class OrderServiceImpl implements OrderService {
 //        order.setOrderStatus(OrderStatus.REPLACEMENT_IN_PROGRESS);
         order.getOrderItems().addAll(itemsForReplacement);
 
-        // 5. Recalculate order totals
         orderCalculator.calculateOrderTotals(order, order.getOrderItems());
 
         OrderSummary updatedOrder = orderSummaryRepository.save(order);
         orderItemRepository.saveAll(orderItems);
         orderItemRepository.saveAll(itemsForReplacement);
 
-        // 6. Log the replacement
         log.info("Replaced {} items in order {}. Added {} replacement items",
                 itemsForReplacement.size(), orderId, itemsForReplacement.size());
 
-        // 7. TODO: Trigger replacement workflow
-        // 8. TODO: Send notification to customer
+//TODO: Trigger replacement workflow - create new order for replacements
+
+//Send notification to customer
+        OrderEvent event = new OrderEvent();
+        event.setEventType(OrderEventType.ORDER_ITEM_REPLACED);
+        event.setOrderId(updatedOrder.getId() != null ? updatedOrder.getId().toString() : null);
+        event.setUserId(updatedOrder.getUserId());
+        Map<String, Object> orderDetails = new HashMap<>();
+        orderDetails.put("orderNumber", updatedOrder.getOrderNumber());
+        event.setOrderDetails(orderDetails);
+        Map<String, Object> refundDetails = new HashMap<>();
+        String emailBodyHtml = OrderUtil.sendOrderStatusEmail(updatedOrder, itemsForReplacement, "REPLACED", refundDetails,
+                updatedOrder.getEmail());
+        event.setToEmail(order.getEmail());
+        event.setSubject("Order # " + updatedOrder.getOrderNumber() + ": Replacement Details");
+        event.setBody(emailBodyHtml);
+        eventPublisher.publishOrderEvent(event);
 
         return orderMapper.mapToOrderResponse(updatedOrder);
     }
@@ -1402,7 +1453,7 @@ public class OrderServiceImpl implements OrderService {
             Set<OrderStatus> visibleStatuses = OrderStatus.getVisibleStatusesForRole(userRole);
             return visibleStatuses.stream()
                     .collect(Collectors.toMap(
-                            status -> status.name(),
+                            Enum::name,
                             status -> status.getNextValidStatusesForRole(userRole).stream().map(Enum::name).collect(Collectors.toSet())
                     ));
         } catch (IllegalArgumentException e) {
