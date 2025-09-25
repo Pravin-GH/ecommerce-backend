@@ -97,6 +97,7 @@ public class OrderServiceImpl implements OrderService {
 
         // new row is created
         address.setId(null);
+        address.setLastUsedAt(LocalDateTime.now());
 
         OrderAddress saved = orderAddressRepository.save(address);
         log.info("Created delivery address id={} for userId={}", saved.getId(), saved.getUserId());
@@ -172,31 +173,32 @@ public class OrderServiceImpl implements OrderService {
             order.setEmail(createOrderReqDto.getEmail());
             order.setPhone(createOrderReqDto.getPhone());
 
-            // 3. Set addresses with validation
 //            setOrderAddresses(order, createOrderReqDto.getBillingAddress(), createOrderReqDto.getShippingAddress());
             OrderUtil.setOrderAddressesFromDto(order, createOrderReqDto.getBillingAddressId(),
                     createOrderReqDto.getShippingAddressId());
 
-            // 4. Create and validate order items
             List<OrderItem> orderItems = OrderUtil.createAndValidateOrderItems(createOrderReqDto.getItems(), order);
             
-            // 5. Calculate and set order totals
             orderCalculator.calculateOrderTotals(order, orderItems);
             
-            // 6. Set timestamps
             LocalDateTime now = LocalDateTime.now();
             order.setCreatedAt(now);
             order.setUpdatedAt(now);
             
-            // 7. Save order and items
             OrderSummary savedOrder = orderSummaryRepository.save(order);
             orderItemRepository.saveAll(orderItems);
+            Optional<OrderAddress> orderDeliveryAddressOptional =
+                    orderAddressRepository.findById(createOrderReqDto.getShippingAddressId());
+            OrderAddress orderDeliveryAddress;
+            if(orderDeliveryAddressOptional.isPresent()) {
+                orderDeliveryAddress = orderDeliveryAddressOptional.get();
+                orderDeliveryAddress.setLastUsedAt(LocalDateTime.now());
+                orderAddressRepository.save(orderDeliveryAddress);
+            }
 
-            
             log.info("Successfully created order with id: {} and number: {}", 
                     savedOrder.getId(), savedOrder.getOrderNumber());
             
-            // 8. Prepare response
             CreateOrderResDto response = new CreateOrderResDto();
             response.setOrderResDto(orderMapper.mapToOrderResponse(savedOrder));
             
@@ -1420,7 +1422,8 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public List<OrderAddress> getUserAddresses(Long userId) throws InvalidDetailsException {
-        return orderAddressRepository.findByUserIdOrderByUpdatedAtDesc(userId);
+//        return orderAddressRepository.findByUserIdOrderByUpdatedAtDesc(userId);
+        return orderAddressRepository.findByUserIdOrderByLastUsedAtDesc(userId);
     }
 
     private void setOrderAddresses(OrderSummary order, OrderAddress billingAddress, OrderAddress shippingAddress) {

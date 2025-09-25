@@ -11,6 +11,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 //@Embeddable
 @Getter
 @Setter
@@ -21,7 +23,10 @@ import lombok.*;
 @Table(name = "order_addresses")
 public class OrderAddress extends BaseModel {
 
-        @Column(nullable = false, length = 100)
+        @Column
+    private LocalDateTime lastUsedAt;
+
+    @Column(nullable = false, length = 100)
         @NotBlank(message = "Name is required")
         @Size(max = 100, message = "Name must be less than 100 characters")
     private String name;
