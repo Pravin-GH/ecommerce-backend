@@ -1,4 +1,4 @@
-package com.ecommerce.order_service.model;
+package com.ecommerce.order_service.models;
 
 import lombok.Getter;
 import lombok.Setter;

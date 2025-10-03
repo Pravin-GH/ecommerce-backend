@@ -29,7 +29,7 @@ public class OrderItem extends BaseModel {
 @NotBlank @Column(nullable = false)
     private String productName;
 
-@Column
+@Column(length = 1000)
     private String productImageUrl;
 
 
@@ -66,7 +66,7 @@ public class OrderItem extends BaseModel {
 @Min(0) @Column
     private Integer returnWindowDays = 14;
 
-@Enumerated(EnumType.STRING) @Column(length = 20)
+@Enumerated(EnumType.STRING) // @Column(length = 20) - caused issue due to > length values, keeping it default
     private OrderItemStatus itemStatus = OrderItemStatus.PLACED;
 
 // ******* Replacement Details

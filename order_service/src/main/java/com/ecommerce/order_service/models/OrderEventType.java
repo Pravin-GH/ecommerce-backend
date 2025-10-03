@@ -1,4 +1,4 @@
-package com.ecommerce.order_service.model;
+package com.ecommerce.order_service.models;
 
 public enum OrderEventType {
     ORDER_CONFIRMED,

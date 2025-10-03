@@ -117,7 +117,7 @@ public class OrderSummary extends BaseModel {
     private String serviceType;
 @Column
     private LocalDateTime estimatedDeliveryDate;
-@Column
+@Column(length = 1000)
     private String trackingUrl;
 @Column
     private String shippingNotes;
@@ -184,7 +184,7 @@ public class OrderSummary extends BaseModel {
 @Column(precision = 12, scale = 2)
     private BigDecimal totalRefundedAmount;
 
-@Column(length = 255)
+@Column(length = 1000)
     private String receiptUrl;
 
 @Column(length = 20)

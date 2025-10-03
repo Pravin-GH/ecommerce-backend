@@ -1,7 +1,6 @@
 package com.ecommerce.order_service.events;
 
-import com.ecommerce.order_service.model.OrderEvent;
-import jakarta.annotation.PostConstruct;
+import com.ecommerce.order_service.models.OrderEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.kafka.core.KafkaTemplate;
 import com.fasterxml.jackson.databind.ObjectMapper;
