@@ -1,6 +1,7 @@
 package com.ecommerce.product_service.models;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.ManyToOne;
 import lombok.Getter;
@@ -11,8 +12,10 @@ import lombok.Setter;
 @Entity//(name = "products")
 public class Product extends BaseModel {
     private String title;
+    @Column(length = 1000)
     private String description;
     private Double price;
+    @Column(length = 1000)
     private String imageUrl;
 //Below allows to save product only and not the associated  category
     @ManyToOne(optional = false)
