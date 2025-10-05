@@ -283,6 +283,12 @@ public class OrderServiceImpl implements OrderService {
         OrderSummary order = orderSummaryRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException("Order not found with ID: " + orderId));
 
+        // Idempotency check: Only update if status is different
+        if (order.getOrderStatus() == newStatus) {
+            log.info("Order ID: {} already in status {}. Skipping update and event publishing.", orderId, newStatus);
+            return orderMapper.mapToOrderResponse(order);
+        }
+
         OrderUtil.validateStatusTransition(order.getOrderStatus(), newStatus);
         OrderStatus previousStatus = order.getOrderStatus();
         order.setOrderStatus(newStatus);
@@ -1035,6 +1041,16 @@ public class OrderServiceImpl implements OrderService {
             log.info("Received {} refund(s) for order {}: {}", paymentStatusReqDto.getRefunds().size(), order.getId(), paymentStatusReqDto.getRefunds());
             // You can process/store these details as needed for your business logic
             // For now, just log them for visibility
+        }
+
+        // --- New: Prevent confirmation for cancelled/terminal orders ---
+        if (order.getOrderStatus() == OrderStatus.CANCELLED ||
+            order.getOrderStatus() == OrderStatus.RETURNED ||
+            order.getOrderStatus() == OrderStatus.REPLACED) {
+            // Just update payment info, do not change order status or send confirmation email
+            order.setUpdatedAt(LocalDateTime.now());
+            orderSummaryRepository.save(order);
+            return;
         }
 
         // If captured, consider marking order as CONFIRMED

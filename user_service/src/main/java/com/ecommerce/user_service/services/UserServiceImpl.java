@@ -14,6 +14,7 @@ import com.ecommerce.user_service.models.ref_model.Country;
 import com.ecommerce.user_service.models.ref_model.PinCode;
 import com.ecommerce.user_service.models.ref_model.State;
 import com.ecommerce.user_service.repositories.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,11 +28,13 @@ public class UserServiceImpl implements UserService {
     private final SecurityService securityService;
     private final UserRepository userRepository;
     private final RoleService roleService;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserServiceImpl(UserRepository userRepository, RoleService roleService, SecurityService securityService) {
+    public UserServiceImpl(UserRepository userRepository, RoleService roleService, SecurityService securityService, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.roleService = roleService;
         this.securityService = securityService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public User signUp(User user) throws UserAlreadyExistsException, InvalidUserDetailsException, InvalidRoleDetailsException {
@@ -49,6 +52,9 @@ public class UserServiceImpl implements UserService {
         Optional<User> userOptional = userRepository.findByEmail(user.getEmail());
         if(userOptional.isPresent()) throw new UserAlreadyExistsException("User with email " + user.getEmail() + " already exists.");
 
+        // Encrypt password before saving
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+
         List<Role> finalRoles = getRoleDetails(user, ApplicationConfig.createRoleWithNewUser);
         user.setRoles(finalRoles);
 
@@ -61,12 +67,16 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserSession login(String email, String password) throws UserNotFoundException, InvalidCredentialsException {
+        // Fetch user by email only
+        User user = userRepository.findByEmail(email)
+            .orElseThrow(() -> new InvalidCredentialsException("Invalid credentials."));
 
-//TODO: encoding/decoding of password to match
-//        password = securityService.encodePassword(password);
-
-        User user = userRepository.findByEmailAndPassword(email, password).orElseThrow(() -> new InvalidCredentialsException("Invalid credentials."));
         if(!user.getIsActive()) throw new UserNotFoundException("User with email " + email + " is not active.");
+
+        // Compare raw password with stored hash
+        if (!passwordEncoder.matches(password, user.getPassword())) {
+            throw new InvalidCredentialsException("Invalid credentials.");
+        }
 
         return securityService.login(user);
     }

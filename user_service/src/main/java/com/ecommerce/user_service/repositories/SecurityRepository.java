@@ -9,7 +9,8 @@ import java.util.Optional;
 @Repository
 public interface SecurityRepository extends JpaRepository<UserSession, Long> {
     Optional<UserSession> findByTokenAndValidByBeforeAndIsActiveIsTrue(String token, Long validByBefore);
-//    Optional<UserSession> findByEmailAndIsActiveIsTrue(String email);
+    Optional<UserSession> findByTokenAndIsActiveIsTrue(String token);
+    Optional<UserSession> findByEmailAndIsActiveIsTrue(String email);
     Optional<UserSession> findByUserIdAndIsActiveIsTrue(Long userId);
 
 //    <S extends UserSession> S save(UserSession userSession);

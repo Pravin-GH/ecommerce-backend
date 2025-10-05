@@ -27,7 +27,7 @@ import java.util.List;
 )
 public class City extends BaseModel {
 
-    @Column(nullable = false, length = 150)
+    @Column(name = "city_name", nullable = false, length = 150)
     @NotBlank
     @Size(max = 150)
     private String cityName;

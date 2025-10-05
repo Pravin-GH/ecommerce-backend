@@ -47,7 +47,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRoles_RoleName(String roleName);
     Page<User> findByRoles_RoleName(String roleName, Pageable pageable);
 
-    @Query(value = "SELECT u.* FROM users u LEFT JOIN user_roles ur ON u.id = ur.user_id LEFT JOIN roles r ON r.id = ur.role_id WHERE u.id = :userId", nativeQuery = true)
+    @Query(value = "SELECT u.* FROM users u LEFT JOIN user_roles ur ON u.id = ur.user_id LEFT JOIN roles r ON r.id = " +
+            "ur.role_id WHERE u.id = :userId", nativeQuery = true)
     User findByIdWithRolesNative(@Param("userId") Long userId);
 
     @Query("SELECT DISTINCT u FROM User u JOIN FETCH u.roles r WHERE r.roleName = :roleName")
@@ -69,7 +70,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = "UPDATE users SET password = :password WHERE id = :userId", nativeQuery = true)
     int updatePassword(@Param("userId") Long userId, @Param("password") String newPassword);
 
-    @Query(value = "SELECT r.id as id, r.role_name as roleName, r.role_description as roleDescription, r.is_active as isActive FROM roles r INNER JOIN mtm_users_roles ur ON r.id = ur.role_id WHERE ur.user_id = :userId", nativeQuery = true)
+    @Query(value = "SELECT r.id as id, r.role_name as roleName, r.role_description as roleDescription, r.is_active as isActive FROM roles r INNER JOIN users_roles ur ON r.id = ur.role_id WHERE ur.user_id = :userId", nativeQuery = true)
     List<Tuple> findRolesByUserIdNative(@Param("userId") Long userId);
 
     @Query("select distinct u from User u left join fetch u.roles where u.id = :id")

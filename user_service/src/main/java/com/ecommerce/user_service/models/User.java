@@ -12,9 +12,12 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
@@ -22,7 +25,7 @@ import java.util.List;
 @Getter
 @Entity
 @Table(name = "users")
-public class User extends BaseModel {
+public class User extends BaseModel implements UserDetails {
     @Column(nullable = false)
     private String title;
     @Column(nullable = false)
@@ -233,5 +236,36 @@ public class User extends BaseModel {
     private String safeName(Object o) {
         try { return (String) o.getClass().getMethod("getName").invoke(o); }
         catch (Exception ignore) { return null; }
+    }
+
+    @Override
+    public Collection<? extends GrantedAuthority> getAuthorities() {
+        // Return user roles as authorities. Replace with your actual roles logic if needed.
+        return Collections.emptyList();
+    }
+
+    @Override
+    public String getUsername() {
+        return this.email; // or use a username field if present
+    }
+
+    @Override
+    public boolean isAccountNonExpired() {
+        return true;
+    }
+
+    @Override
+    public boolean isAccountNonLocked() {
+        return true;
+    }
+
+    @Override
+    public boolean isCredentialsNonExpired() {
+        return true;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return Boolean.TRUE.equals(this.isActive);
     }
 }

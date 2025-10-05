@@ -29,7 +29,7 @@ import java.util.List;
 )
 public class State extends BaseModel {
 
-    @Column(nullable = false, length = 120)
+    @Column(name = "state_name", nullable = false, length = 120)
     @NotBlank
     @Size(max = 120)
     private String stateName;

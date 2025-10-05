@@ -20,12 +20,17 @@ public class UserSession extends BaseModel {
     @Column(nullable = false, name = "user_id")
     private Long userId;
 
+    @Column(nullable = false)
     private Boolean isActive = true;
+
+    @Column(nullable = false, length = 300)
+    private String email;
+
 
     // Transient (non-persisted) snapshot fields for response only
     @Transient private String firstName;
     @Transient private String lastName;
-    @Transient private String email;
+//    @Transient private String email;
     @Transient private String phone;
     @Transient private String rolesCsv; // e.g. "CUSTOMER,ADMIN"
 

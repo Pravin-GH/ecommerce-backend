@@ -50,12 +50,15 @@ public class Country extends BaseModel {
     private String currencySymbol; // e.g., "₹"
 //    private String timeZone;        // IANA ID snapshot (e.g., "Asia/Kolkata")
 //    private String timeZoneOffset;  // "+05:30"
+    @Column
     private String continent; //Future: model to be separate reference entity
+    @Column
     private String iso2;
 
     @Column(name = "iso3", length = 3)
     @Size(min = 3, max = 3)
     private String iso3;
+    @Column(name = "numeric_code")
     private Integer numericCode; //ISO 3166‑1 numeric country code
     private Integer phoneCode;
 
